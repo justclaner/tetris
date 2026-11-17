@@ -1,4 +1,7 @@
 import "dotenv/config";
 import app from "./app.js";
 
-app.listen(process.env.PORT || 5000, () => console.log("API running"));
+const PORT_NUMBER = Number(process.env.PORT) || 6000;
+app.listen(PORT_NUMBER, () =>
+  console.log(`API running on port ${PORT_NUMBER}`),
+);
