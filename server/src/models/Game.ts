@@ -18,6 +18,7 @@ export interface Player {
 }
 
 export interface IGame {
+  matchId?: string; // only set for human-vs-human games
   mode: GameMode;
   endReason: EndReason;
   players: Player[];
@@ -61,6 +62,7 @@ const playerSchema = new Schema<Player>(
 
 const gameSchema = new Schema<IGame>(
   {
+    matchId: { type: String },
     mode: {
       type: String,
       enum: ["sprint40", "endless", "versus"],
@@ -76,6 +78,10 @@ const gameSchema = new Schema<IGame>(
   },
   { timestamps: true },
 );
+
+// `unique` prevents duplicate human-vs-human games
+// `sparse` is here so that solo/CPU games (no matchId) are exempt
+gameSchema.index({ matchId: 1 }, { unique: true, sparse: true });
 
 // Speed up some common queries later with these indexes
 gameSchema.index({ "players.userId": 1, createdAt: -1 }); // user history
