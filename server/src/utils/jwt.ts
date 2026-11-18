@@ -1,7 +1,7 @@
 import jwt, { SignOptions } from "jsonwebtoken";
 
 export interface JwtPayload {
-  user_id: string;
+  userId: string;
 }
 
 function getSecret(): string {
@@ -16,13 +16,13 @@ export function signToken(userId: string): string {
   const options: SignOptions = {
     expiresIn: (process.env.JWT_EXPIRES_IN ?? "7d") as SignOptions["expiresIn"],
   };
-  return jwt.sign({ user_id: userId }, getSecret(), options);
+  return jwt.sign({ userId: userId }, getSecret(), options);
 }
 
 export function verifyToken(token: string): JwtPayload {
   const decoded = jwt.verify(token, getSecret());
-  if (typeof decoded === "string" || typeof decoded.user_id !== "string") {
+  if (typeof decoded === "string" || typeof decoded.userId !== "string") {
     throw new Error("Invalid token payload");
   }
-  return { user_id: decoded.user_id };
+  return { userId: decoded.userId };
 }

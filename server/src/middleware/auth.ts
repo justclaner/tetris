@@ -1,9 +1,6 @@
-import { Request, Response, NextFunction } from "express";
+import { Response, NextFunction } from "express";
 import { verifyToken } from "../utils/jwt";
-
-export interface AuthRequest extends Request {
-  userId?: string;
-}
+import { AuthRequest } from "../utils/types";
 
 export function requireAuth(
   req: AuthRequest,
@@ -16,8 +13,8 @@ export function requireAuth(
   }
 
   try {
-    const { user_id } = verifyToken(header.slice(7)); // ("Bearer ").length == 7
-    req.userId = user_id;
+    const { userId } = verifyToken(header.slice(7)); // ("Bearer ").length == 7
+    req.userId = userId;
     next();
   } catch {
     return res.status(401).json({ error: "Invalid or expired token" });
