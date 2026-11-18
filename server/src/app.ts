@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import { connectDB } from "./config/db";
 import userRoutes from "./routes/users";
+import gameRoutes from "./routes/games";
 
 const app = express();
 app.use(cors({ origin: process.env.CLIENT_URL }));
@@ -19,5 +20,6 @@ app.use(async (_req, _res, next) => {
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
 
 app.use("/api/users", userRoutes);
+app.use("/api/games", gameRoutes);
 
 export default app;

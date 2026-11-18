@@ -52,7 +52,15 @@ export const getUsers = async (
   }
 };
 
-export const registerUser = async (req: Request, res: Response) => {
+interface RegisterUserBody {
+  username: string;
+  email: string;
+  password: string;
+}
+export const registerUser = async (
+  req: Request<{}, any, RegisterUserBody>,
+  res: Response,
+) => {
   const { username, email, password } = req.body ?? {};
 
   if (
