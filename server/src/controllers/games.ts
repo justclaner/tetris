@@ -1,7 +1,16 @@
-import { Response } from "express";
+import { Request, Response } from "express";
 import { Error as MongooseError, Types } from "mongoose";
-import { Game, GameMode, EndReason, Player, Stats } from "../models/Game";
+import {
+  IGame,
+  Game,
+  GameMode,
+  EndReason,
+  Player,
+  Stats,
+} from "../models/Game";
+import type { QueryFilter } from "mongoose";
 import { AuthRequest } from "../utils/types";
+import { User } from "../models/User";
 
 const MODES: readonly GameMode[] = ["sprint40", "endless", "versus"];
 const END_REASONS: readonly EndReason[] = ["completed", "topout", "quit"];
@@ -24,6 +33,78 @@ const parseStats = (obj: unknown): Stats | null => {
     return null;
   }
   return { score, lines, timeMs };
+};
+
+interface GetGamesQuery {
+  id?: string;
+  username?: string;
+  mode?: string;
+  seed?: string;
+  page?: string;
+  perPage?: string;
+}
+
+export const getGames = async (
+  req: Request<{}, any, any, GetGamesQuery>,
+  res: Response,
+) => {
+  const { id, username, mode, seed, page = "1", perPage = "50" } = req.query;
+  try {
+    const filter: QueryFilter<IGame> = {};
+
+    if (id) {
+      filter._id = id;
+    } else {
+      if (username) {
+        const user = await User.findOne({ username: username }).select("_id");
+        if (!user) {
+          return res.status(200).json([]);
+        }
+        filter["players.userId"] = user._id;
+      }
+
+      let validMode: GameMode | undefined;
+      if (mode) {
+        validMode == MODES.find((m) => m === mode);
+        if (!validMode) {
+          return res.status(400).json({ error: "Invalid 'mode'" });
+        }
+      }
+
+      if (seed) {
+        const seedNum = Number(seed);
+        if (!Number.isInteger(seedNum)) {
+          return res.status(400).json({ error: "Invalid 'seed' (integer)  " });
+        }
+        filter.seed = seedNum;
+      }
+    }
+
+    const pageNum = Math.max(1, parseInt(page, 10));
+    const limit = Math.max(1, parseInt(perPage, 10));
+    const offset = (pageNum - 1) * limit;
+
+    const games = await Game.find(filter)
+      .sort({ createdAt: -1 })
+      .skip(offset)
+      .limit(limit)
+      .exec();
+
+    return res.status(200).json(games);
+  } catch (err: unknown) {
+    if (err instanceof Error && "code" in err && err.code === 11000) {
+      return res
+        .status(409)
+        .json({ error: "You already submitted this match" });
+    }
+    if (err instanceof MongooseError) {
+      return res.status(400).json({ error: err.message });
+    }
+    if (err instanceof Error) {
+      return res.status(500).json({ error: err.message });
+    }
+    return res.status(500).json({ error: "Unknown error" });
+  }
 };
 
 interface CreateGameBody {
@@ -140,6 +221,27 @@ export const createGame = async (
       players: [me, ...cpus],
     });
     return res.status(201).json(game);
+  } catch (err: unknown) {
+    if (err instanceof Error && "code" in err && err.code === 11000) {
+      return res
+        .status(409)
+        .json({ error: "You already submitted this match" });
+    }
+    if (err instanceof MongooseError) {
+      return res.status(400).json({ error: err.message });
+    }
+    if (err instanceof Error) {
+      return res.status(500).json({ error: err.message });
+    }
+    return res.status(500).json({ error: "Unknown error" });
+  }
+};
+
+export const deleteGame = async (req: Request, res: Response) => {
+  const { gameId } = req.params;
+  try {
+    const result = await Game.deleteOne({ _id: gameId });
+    return res.status(200).json(result);
   } catch (err: unknown) {
     if (err instanceof Error && "code" in err && err.code === 11000) {
       return res
