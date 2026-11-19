@@ -85,7 +85,7 @@ gameSchema.index({ matchId: 1 }, { unique: true, sparse: true });
 
 // Speed up some common queries later with these indexes
 gameSchema.index({ "players.userId": 1, createdAt: -1 }); // user history
-gameSchema.index({ mode: 1, "players.stat.timeMs": 1 }); // sprint40
-gameSchema.index({ mode: 1, "players.stat.score": -1 }); //endless
+gameSchema.index({ mode: 1, "players.stats.timeMs": 1 }); // sprint40
+gameSchema.index({ mode: 1, "players.stats.score": -1 }); //endless
 
 export const Game = model<IGame>("Game", gameSchema);

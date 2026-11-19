@@ -65,10 +65,11 @@ export const getGames = async (
 
       let validMode: GameMode | undefined;
       if (mode) {
-        validMode == MODES.find((m) => m === mode);
+        validMode = MODES.find((m) => m === mode);
         if (!validMode) {
           return res.status(400).json({ error: "Invalid 'mode'" });
         }
+        filter.mode = validMode;
       }
 
       if (seed) {
