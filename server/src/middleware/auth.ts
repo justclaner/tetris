@@ -12,6 +12,13 @@ export function requireAuth(
     return res.status(401).json({ error: "Missing token" });
   }
 
+  const token =
+    req.cookies?.jwt_token ??
+    (header?.startsWith("Bearer ") ? header.slice(7) : undefined);
+  if (!token) {
+    return res.status(401).json({ error: "Missing token" });
+  }
+
   try {
     const { userId } = verifyToken(header.slice(7)); // ("Bearer ").length == 7
     req.userId = userId;
