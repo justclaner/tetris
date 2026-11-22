@@ -1,23 +1,28 @@
+import { createSevenBag, getNextPieceFromBag } from "./bag";
+import { wouldOccupy } from "./collision";
+import {
+  BOARD_WIDTH,
+  VISIBLE_HEIGHT,
+  QUEUE_SIZE,
+  LOCK_DELAY_MS,
+  MAX_LOCK_RESETS,
+  SOFT_DROP_FACTOR,
+} from "./constants";
 import {
   type Board,
   type Piece,
   type PieceType,
-  wouldOccupy,
+  PieceColor,
   getOccupiedCoordinatesForPiece,
-  getRotatedPiece,
   DEFAULT_PIECES,
 } from "./pieces";
 import { isTSpin, applyScore } from "./scoring";
-
-import { PieceColor } from "./pieces";
-import { createSevenBag, getNextPieceFromBag } from "./bag";
+import { getRotatedPiece } from "./srs";
 import type { Vector2 } from "../utils/types";
 
 /*-----------*
 Board Setup
 *------------*/
-
-const QUEUE_SIZE = 5;
 
 // Create a default Piece object based on a given PieceType
 const spawnPiece = (pieceType: PieceType): Piece => {
@@ -25,7 +30,6 @@ const spawnPiece = (pieceType: PieceType): Piece => {
   return {
     ...defaultPiece,
     coordinates: { ...defaultPiece.coordinates },
-    box_dimensions: { ...defaultPiece.box_dimensions },
   };
 };
 
@@ -37,8 +41,9 @@ const drawPiece = (board: Board): PieceType => {
   return next;
 };
 
-export const createBoard = (): Board => {
-  const seed = Math.floor(Math.random() * 9999999 + 1);
+export const createBoard = (
+  seed = Math.floor(Math.random() * 9999999 + 1),
+): Board => {
   const bag = createSevenBag(seed);
   const board: Board = {
     seed,
@@ -49,24 +54,47 @@ export const createBoard = (): Board => {
     currentPiece: null,
     held: null,
     canHold: true,
-    score: 0,
-    lines: 0,
-    level: 1,
-    combo: -1,
-    backToBack: false,
+    stats: {
+      score: 0,
+      lines: 0,
+      level: 1,
+      combo: -1,
+      backToBack: false,
+    },
     status: "playing",
-    gravityAcc: 0,
-    lockTimer: 0,
-    lockResets: 0,
+    timing: {
+      gravityAcc: 0,
+      lockTimer: 0,
+      lockResets: 0,
+      lowestY: 20, // default
+    },
     lastActionWasRotation: false,
+    softDropping: false,
   };
   board.currentPiece = spawnPiece(drawPiece(board));
+  board.timing.lowestY = board.currentPiece.coordinates.y; // sanity check
   return board;
 };
 
 /*-----------------------------*
 Piece Positioning and Movement
 *------------------------------*/
+
+// Returns a boolean of whether moving a piece on a board in the direction (dx, dy)
+// would collide with existing blocks.
+const collidesAt = (
+  board: Board,
+  piece: Piece,
+  dx: number,
+  dy: number,
+): boolean =>
+  wouldOccupy(
+    {
+      ...piece,
+      coordinates: { x: piece.coordinates.x + dx, y: piece.coordinates.y + dy },
+    },
+    getOccupiedCoordinatesForBoard(board),
+  );
 
 export const getOccupiedCoordinatesForBoard = (board: Board): Vector2[] =>
   board.blocks.map((block) => block.coordinates);
@@ -87,42 +115,23 @@ export const getHardMovePreview = (
   }
 
   const pieceCopy: Piece = { ...piece, coordinates: { ...piece.coordinates } };
-
-  const occupied = getOccupiedCoordinatesForBoard(board);
-
-  while (true) {
+  while (!collidesAt(board, pieceCopy, direction.x, direction.y)) {
     pieceCopy.coordinates.x += direction.x;
     pieceCopy.coordinates.y += direction.y;
-    if (wouldOccupy(pieceCopy, occupied)) {
-      // undo the change
-      pieceCopy.coordinates.x -= direction.x;
-      pieceCopy.coordinates.y -= direction.y;
-      break;
-    }
   }
 
   return pieceCopy.coordinates;
 };
 
-const occupiedOf = getOccupiedCoordinatesForBoard;
-
 // Checks if it would occupy the bottom border of the board if placed one cell lower
-const isGrounded = (board: Board): boolean => {
-  const piece = board.currentPiece!;
-  return wouldOccupy(
-    {
-      ...piece,
-      coordinates: { x: piece.coordinates.x, y: piece.coordinates.y - 1 },
-    },
-    occupiedOf(board),
-  );
-};
+const isGrounded = (board: Board) =>
+  collidesAt(board, board.currentPiece!, 0, -1);
 
 // After any successful move/rotate: restart lock delay if still touching the floor
 const onPieceChanged = (board: Board): void => {
   if (isGrounded(board)) {
-    board.lockTimer = 0;
-    board.lockResets++;
+    board.timing.lockTimer = 0;
+    board.timing.lockResets++;
   }
 };
 
@@ -133,15 +142,20 @@ export const tryStep = (board: Board, dx: number, dy: number): boolean => {
     return false;
   }
 
+  if (collidesAt(board, piece, dx, dy)) {
+    return false;
+  }
+
   const moved: Piece = {
     ...piece,
     coordinates: { x: piece.coordinates.x + dx, y: piece.coordinates.y + dy },
   };
-  if (wouldOccupy(moved, occupiedOf(board))) {
-    return false;
-  }
 
   board.currentPiece = moved;
+  if (moved.coordinates.y < board.timing.lowestY) {
+    board.timing.lowestY = moved.coordinates.y;
+    board.timing.lockResets = 0;
+  }
   board.lastActionWasRotation = false;
   if (dx !== 0) {
     onPieceChanged(board);
@@ -150,9 +164,13 @@ export const tryStep = (board: Board, dx: number, dy: number): boolean => {
   return true;
 };
 
-export const softDrop = (board: Board): void => {
-  if (tryStep(board, 0, -1)) {
-    board.score += 1;
+export const setSoftDrop = (board: Board, on: boolean): void => {
+  board.softDropping = on;
+};
+
+export const sonicDrop = (board: Board): void => {
+  while (tryStep(board, 0, -1)) {
+    board.stats.score += 1;
   }
 };
 
@@ -167,7 +185,7 @@ export const hardDrop = (board: Board): void => {
     return;
   }
 
-  board.score += 2 * (piece.coordinates.y - landed.y);
+  board.stats.score += 2 * (piece.coordinates.y - landed.y);
   board.currentPiece = { ...piece, coordinates: landed };
   if (landed.y !== piece.coordinates.y) {
     board.lastActionWasRotation = false;
@@ -181,12 +199,23 @@ export const rotate = (board: Board, rotateCCW: boolean): boolean => {
     return false;
   }
 
-  const rotated = getRotatedPiece(p, occupiedOf(board), rotateCCW);
+  const rotated = getRotatedPiece(
+    p,
+    getOccupiedCoordinatesForBoard(board),
+    rotateCCW,
+  );
   if (rotated === null) {
     return false;
   }
 
   board.currentPiece = rotated;
+
+  // In case of SRS wall kick lowering the piece
+  if (rotated.coordinates.y < board.timing.lowestY) {
+    board.timing.lowestY = rotated.coordinates.y;
+    board.timing.lockResets = 0;
+  }
+
   board.lastActionWasRotation = true;
   onPieceChanged(board);
   return true;
@@ -202,13 +231,17 @@ export const hold = (board: Board): void => {
   const incoming = board.held ?? drawPiece(board);
   board.held = p.pieceType;
   board.currentPiece = spawnPiece(incoming);
+  board.timing.lowestY = board.currentPiece.coordinates.y;
 
-  if (wouldOccupy(board.currentPiece, occupiedOf(board))) {
+  if (wouldOccupy(board.currentPiece, getOccupiedCoordinatesForBoard(board))) {
     board.status = "over";
   }
 
   board.canHold = false;
-  board.gravityAcc = board.lockTimer = board.lockResets = 0;
+  board.timing.gravityAcc =
+    board.timing.lockTimer =
+    board.timing.lockResets =
+      0;
   board.lastActionWasRotation = false;
 };
 
@@ -236,12 +269,19 @@ export const lockPiece = (board: Board): void => {
   applyScore(board, cleared, tSpin);
 
   board.canHold = true;
-  board.gravityAcc = board.lockTimer = board.lockResets = 0;
+  board.timing.gravityAcc =
+    board.timing.lockTimer =
+    board.timing.lockResets =
+      0;
   board.lastActionWasRotation = false;
 
-  const lockOut = cells.every((c) => c.y >= 20); // locked entirely above the visible field
+  const lockOut = cells.every((cell) => cell.y >= VISIBLE_HEIGHT);
   board.currentPiece = spawnPiece(drawPiece(board));
-  if (lockOut || wouldOccupy(board.currentPiece, occupiedOf(board))) {
+  board.timing.lowestY = board.currentPiece.coordinates.y;
+  if (
+    lockOut ||
+    wouldOccupy(board.currentPiece, getOccupiedCoordinatesForBoard(board))
+  ) {
     board.status = "over"; // also covers block-out
   }
 };
@@ -254,29 +294,30 @@ const clearLines = (board: Board): number => {
     counts.set(row, (counts.get(row) ?? 0) + 1);
   }
 
-  const full = [...counts].filter(([, n]) => n === 10).map(([r]) => r);
+  const full = [...counts]
+    .filter(([, count]) => count === BOARD_WIDTH)
+    .map(([row]) => row); // array destructuring for only first element
   if (full.length === 0) {
     return 0;
   }
 
   board.blocks = board.blocks
-    .filter((b) => !full.includes(Math.floor(b.coordinates.y)))
-    .map((b) => {
-      const row = Math.floor(b.coordinates.y);
+    .filter((block) => !full.includes(Math.floor(block.coordinates.y)))
+    .map((block) => {
+      const row = Math.floor(block.coordinates.y);
       const shift = full.filter((r) => r < row).length;
       return {
-        ...b,
-        coordinates: { x: b.coordinates.x, y: b.coordinates.y - shift },
+        ...block,
+        coordinates: { x: block.coordinates.x, y: block.coordinates.y - shift },
       };
     });
   return full.length;
 };
 
-const LOCK_DELAY_MS = 500;
-const MAX_LOCK_RESETS = 15;
-
-const gravityIntervalMs = (level: number): number =>
-  1000 * Math.pow(0.8 - (level - 1) * 0.007, level - 1);
+const gravityIntervalMs = (level: number): number => {
+  level = Math.max(1, Math.min(level, 20));
+  return 1000 * Math.pow(0.8 - (level - 1) * 0.007, level - 1);
+};
 
 export const tick = (board: Board, dtMs: number): void => {
   if (board.status !== "playing" || !board.currentPiece) {
@@ -284,22 +325,38 @@ export const tick = (board: Board, dtMs: number): void => {
   }
 
   if (isGrounded(board)) {
-    board.lockTimer += dtMs;
+    board.timing.gravityAcc = 0;
+    board.timing.lockTimer += dtMs;
     if (
-      board.lockTimer >= LOCK_DELAY_MS ||
-      board.lockResets >= MAX_LOCK_RESETS
+      board.timing.lockTimer >= LOCK_DELAY_MS ||
+      board.timing.lockResets >= MAX_LOCK_RESETS
     ) {
       lockPiece(board);
     }
     return;
   }
 
-  board.gravityAcc += dtMs;
-  const interval = gravityIntervalMs(board.level);
-  while (board.gravityAcc >= interval) {
-    board.gravityAcc -= interval;
+  board.timing.lockTimer = 0;
+  board.timing.gravityAcc += dtMs;
+  const interval =
+    gravityIntervalMs(board.stats.level) /
+    (board.softDropping ? SOFT_DROP_FACTOR : 1);
+
+  while (board.timing.gravityAcc >= interval) {
+    board.timing.gravityAcc -= interval;
     if (!tryStep(board, 0, -1)) {
       break;
     }
+    if (board.softDropping) {
+      board.stats.score += 1;
+    }
+  }
+};
+
+export const togglePause = (board: Board): void => {
+  if (board.status === "playing") {
+    board.status = "paused";
+  } else if (board.status === "paused") {
+    board.status = "playing";
   }
 };

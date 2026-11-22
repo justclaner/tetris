@@ -1,14 +1,16 @@
-import type { Board, Piece } from "./pieces";
-import { isCellBlocked } from "./pieces";
+import { isCellBlocked } from "./collision";
+import { PieceType, type Board, type Piece } from "./pieces";
 
 const LINE_SCORES = [0, 100, 300, 500, 800];
 const TSPIN_SCORES = [400, 800, 1200, 1600]; // 0-3 lines
 
 export const isTSpin = (board: Board, piece: Piece): boolean => {
-  if (piece.pieceType !== "T" || !board.lastActionWasRotation) return false;
+  if (piece.pieceType !== PieceType.T || !board.lastActionWasRotation) {
+    return false;
+  }
   const occ = board.blocks.map((b) => b.coordinates);
   const { x, y } = piece.coordinates; // T's axis is its center cell
-  const corners = [
+  const corners: [number, number][] = [
     [-1, -1],
     [-1, 1],
     [1, -1],
@@ -28,21 +30,21 @@ export const applyScore = (
   const base = tSpin ? TSPIN_SCORES[cleared] : LINE_SCORES[cleared];
   const difficult = cleared === 4 || (tSpin && cleared > 0);
 
-  let gained = base * board.level;
+  let gained = base * board.stats.level;
 
-  if (difficult && board.backToBack) {
+  if (difficult && board.stats.backToBack) {
     gained = Math.floor(gained * 1.5);
   }
 
   if (cleared > 0) {
-    board.backToBack = difficult;
-    board.combo++;
-    gained += 50 * Math.max(board.combo, 0) * board.level;
+    board.stats.backToBack = difficult;
+    board.stats.combo++;
+    gained += 50 * Math.max(board.stats.combo, 0) * board.stats.level;
   } else {
-    board.combo = -1;
+    board.stats.combo = -1;
   }
 
-  board.score += gained;
-  board.lines += cleared;
-  board.level = Math.floor(board.lines / 10) + 1;
+  board.stats.score += gained;
+  board.stats.lines += cleared;
+  board.stats.level = Math.floor(board.stats.lines / 10) + 1;
 };

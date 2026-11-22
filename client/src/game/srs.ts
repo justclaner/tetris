@@ -1,6 +1,6 @@
-import type { Vector2 } from "../utils/types";
+import { wouldOccupy } from "./collision";
 import { PieceType, type Piece } from "./pieces";
-import { wouldOccupy } from "./pieces";
+import type { Vector2 } from "../utils/types";
 
 const USE_AKIRA: boolean = false;
 
@@ -157,9 +157,12 @@ const AKIRA_I_WALL_KICK_TESTS: Record<string, Vector2[]> = {
   ],
 };
 
+export const nextRotation = (state: number, rotateCCW: boolean): number =>
+  (state + (rotateCCW ? 1 : 3)) % 4;
+
 const getWallKickTests = (piece: Piece, rotateCCW: boolean): Vector2[] => {
   const initialRotationState = piece.rotation_state;
-  const finalRotationState = (piece.rotation_state + (rotateCCW ? 1 : 3)) % 4;
+  const finalRotationState = nextRotation(piece.rotation_state, rotateCCW);
   const rotationKey = `${initialRotationState}->${finalRotationState}`;
 
   if (piece.pieceType == PieceType.I) {
@@ -177,8 +180,7 @@ export const getWallKickPosition = (
   rotateCCW: boolean,
 ): Vector2 | null => {
   const pieceCopy: Piece = { ...piece, coordinates: { ...piece.coordinates } };
-  pieceCopy.rotation_state =
-    (pieceCopy.rotation_state + (rotateCCW ? 1 : 3)) % 4;
+  pieceCopy.rotation_state = nextRotation(pieceCopy.rotation_state, rotateCCW);
 
   // (0, 0) check
   if (!wouldOccupy(pieceCopy, currentlyOccupied)) {
@@ -205,4 +207,26 @@ export const canRotate = (
   rotateCCW: boolean,
 ): boolean => {
   return getWallKickPosition(piece, currentlyOccupied, rotateCCW) !== null;
+};
+
+export const getRotatedPiece = (
+  piece: Piece,
+  currentlyOccupied: Vector2[],
+  rotateCCW: boolean,
+): Piece | null => {
+  const pieceCopy: Piece = { ...piece, coordinates: { ...piece.coordinates } };
+
+  const newCoords: Vector2 | null = getWallKickPosition(
+    piece,
+    currentlyOccupied,
+    rotateCCW,
+  );
+  if (newCoords === null) {
+    return null;
+  }
+
+  pieceCopy.rotation_state = nextRotation(pieceCopy.rotation_state, rotateCCW);
+  pieceCopy.coordinates = newCoords;
+
+  return pieceCopy;
 };

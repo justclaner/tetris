@@ -1,5 +1,4 @@
 import type { Vector2 } from "../utils/types";
-import { getWallKickPosition } from "./srs";
 
 // Color Scheme
 export const PieceColor = {
@@ -39,21 +38,26 @@ export interface Board {
   currentPiece: Piece | null;
   held: PieceType | null;
   canHold: boolean;
-  score: number;
-  lines: number;
-  level: number;
-  combo: number; // -1 = no streak
-  backToBack: boolean;
+  stats: {
+    score: number;
+    lines: number;
+    level: number;
+    combo: number; // -1 = no streak
+    backToBack: boolean;
+  };
   status: "playing" | "paused" | "over";
-  gravityAcc: number;
-  lockTimer: number;
-  lockResets: number;
+  timing: {
+    gravityAcc: number; // gravity acceleration
+    lockTimer: number; // lock timer (after LOCK_DELAY_MS, piece is automaticalyl locked)
+    lockResets: number; // How many times the lock timer has been reset
+    lowestY: number;
+  };
   lastActionWasRotation: boolean;
+  softDropping: boolean;
 }
 
 export interface Piece {
   pieceType: PieceType;
-  box_dimensions: Vector2; // width (x), height (y) of the bounding box including all rotations
   rotation_state: number; // 0, 1, 2, 3 (counter-clockwise)
   coordinates: Vector2; // { x, y } coordinates of the axis of rotation on the board (0, 0) at bottom left
 }
@@ -61,43 +65,36 @@ export interface Piece {
 export const DEFAULT_PIECES: Record<PieceType, Piece> = {
   I: {
     pieceType: PieceType.I,
-    box_dimensions: { x: 4, y: 4 },
     rotation_state: 0,
     coordinates: { x: 5, y: 20 },
   },
   O: {
     pieceType: PieceType.O,
-    box_dimensions: { x: 2, y: 2 },
     rotation_state: 0,
     coordinates: { x: 5, y: 21 },
   },
   T: {
     pieceType: PieceType.T,
-    box_dimensions: { x: 3, y: 3 },
     rotation_state: 0,
     coordinates: { x: 4.5, y: 20.5 },
   },
   J: {
     pieceType: PieceType.J,
-    box_dimensions: { x: 3, y: 3 },
     rotation_state: 0,
     coordinates: { x: 4.5, y: 20.5 },
   },
   L: {
     pieceType: PieceType.L,
-    box_dimensions: { x: 3, y: 3 },
     rotation_state: 0,
     coordinates: { x: 4.5, y: 20.5 },
   },
   S: {
     pieceType: PieceType.S,
-    box_dimensions: { x: 3, y: 3 },
     rotation_state: 0,
     coordinates: { x: 4.5, y: 20.5 },
   },
   Z: {
     pieceType: PieceType.Z,
-    box_dimensions: { x: 3, y: 3 },
     rotation_state: 0,
     coordinates: { x: 4.5, y: 20.5 },
   },
@@ -188,64 +185,4 @@ export const getOccupiedCoordinatesForPiece = (piece: Piece): Vector2[] => {
   return DEFAULT_BLOCK_OFFSETS[pieceType].map((offset) =>
     add(coordinates, rotateOffset(offset)),
   );
-};
-
-// Converts coordinates to a key
-const key = ({ x, y }: Vector2): string => `${x},${y}`;
-
-// Floor and side walls (no ceiling)
-const BORDER_KEYS: ReadonlySet<string> = (() => {
-  const keys = new Set<string>();
-  for (let x = -0.5; x <= 10.5; x++) {
-    keys.add(key({ x, y: -0.5 }));
-  }
-  // Up to 30.5 for sanity check
-  for (let y = 0.5; y <= 30.5; y++) {
-    keys.add(key({ x: -0.5, y }));
-    keys.add(key({ x: 10.5, y }));
-  }
-  return keys;
-})();
-
-export const wouldOccupy = (
-  piece: Piece,
-  currentlyOccupied: Vector2[],
-): boolean => {
-  const occupied = new Set(currentlyOccupied.map(key));
-  return getOccupiedCoordinatesForPiece(piece).some((c) => {
-    const k = key(c);
-    return BORDER_KEYS.has(k) || occupied.has(k);
-  });
-};
-
-export const isCellBlocked = (
-  cell: Vector2,
-  currentlyOccupied: Vector2[],
-): boolean =>
-  BORDER_KEYS.has(key(cell)) ||
-  currentlyOccupied.some(
-    (occupied) => occupied.x === cell.x && occupied.y === cell.y,
-  );
-
-export const getRotatedPiece = (
-  piece: Piece,
-  currentlyOccupied: Vector2[],
-  rotateCCW: boolean,
-): Piece | null => {
-  const pieceCopy: Piece = { ...piece, coordinates: { ...piece.coordinates } };
-
-  const newCoords: Vector2 | null = getWallKickPosition(
-    piece,
-    currentlyOccupied,
-    rotateCCW,
-  );
-  if (newCoords === null) {
-    return null;
-  }
-
-  pieceCopy.rotation_state =
-    (pieceCopy.rotation_state + (rotateCCW ? 1 : 3)) % 4;
-  pieceCopy.coordinates = newCoords;
-
-  return pieceCopy;
 };
