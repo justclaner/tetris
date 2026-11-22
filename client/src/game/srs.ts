@@ -51,7 +51,7 @@ const NON_I_WALL_KICK_TESTS: Record<string, Vector2[]> = {
     { x: 1, y: 0 },
     { x: 1, y: 1 },
     { x: 0, y: -2 },
-    { x: -1, y: -2 },
+    { x: 1, y: -2 },
   ],
 };
 
@@ -159,7 +159,7 @@ const AKIRA_I_WALL_KICK_TESTS: Record<string, Vector2[]> = {
 
 const getWallKickTests = (piece: Piece, rotateCCW: boolean): Vector2[] => {
   const initialRotationState = piece.rotation_state;
-  const finalRotationState = (piece.rotation_state + (rotateCCW ? 1 : -1)) % 4;
+  const finalRotationState = (piece.rotation_state + (rotateCCW ? 1 : 3)) % 4;
   const rotationKey = `${initialRotationState}->${finalRotationState}`;
 
   if (piece.pieceType == PieceType.I) {
@@ -176,18 +176,21 @@ export const getWallKickPosition = (
   currentlyOccupied: Vector2[],
   rotateCCW: boolean,
 ): Vector2 | null => {
-  const pieceCopy: Piece = { ...piece };
+  const pieceCopy: Piece = { ...piece, coordinates: { ...piece.coordinates } };
   pieceCopy.rotation_state =
-    (pieceCopy.rotation_state + (rotateCCW ? 1 : -1)) % 4;
+    (pieceCopy.rotation_state + (rotateCCW ? 1 : 3)) % 4;
 
   // (0, 0) check
   if (!wouldOccupy(pieceCopy, currentlyOccupied)) {
     return pieceCopy.coordinates;
   }
 
-  const wallKickTests: Vector2[] = getWallKickTests(pieceCopy, rotateCCW);
+  const wallKickTests: Vector2[] = getWallKickTests(piece, rotateCCW);
   for (const coord of wallKickTests) {
-    pieceCopy.coordinates = coord;
+    pieceCopy.coordinates = {
+      x: piece.coordinates.x + coord.x,
+      y: piece.coordinates.y + coord.y,
+    };
     if (!wouldOccupy(pieceCopy, currentlyOccupied)) {
       return pieceCopy.coordinates;
     }

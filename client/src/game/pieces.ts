@@ -1,6 +1,18 @@
 import type { Vector2 } from "../utils/types";
 import { getWallKickPosition } from "./srs";
 
+// Color Scheme
+export const PieceColor = {
+  I: "#00FFFF",
+  O: "#FFFF00",
+  T: "#800080",
+  S: "#00FF00",
+  Z: "#FF0000",
+  J: "#0000FF",
+  L: "#FFA500",
+} as const;
+export type PieceColor = (typeof PieceColor)[keyof typeof PieceColor];
+
 export const PieceType = {
   I: "I",
   O: "O",
@@ -12,6 +24,18 @@ export const PieceType = {
 } as const;
 
 export type PieceType = (typeof PieceType)[keyof typeof PieceType];
+
+export interface Block {
+  coordinates: Vector2;
+  color: PieceColor;
+}
+
+export interface Board {
+  seed: number;
+  bag: Generator<PieceType, never, unknown>;
+  blocks: Block[];
+  currentPiece: Piece | null;
+}
 
 export interface Piece {
   pieceType: PieceType;
@@ -131,7 +155,7 @@ const add = (coord1: Vector2, coord2: Vector2): Vector2 => ({
   y: coord1.y + coord2.y,
 });
 
-export const getOccupiedCoordinates = (piece: Piece): Vector2[] => {
+export const getOccupiedCoordinatesForPiece = (piece: Piece): Vector2[] => {
   const { pieceType, rotation_state, coordinates } = piece;
 
   const rotateOffset = (offset: Vector2): Vector2 => {
@@ -156,21 +180,23 @@ export const wouldOccupy = (
   piece: Piece,
   currentlyOccupied: Vector2[],
 ): boolean => {
-  const currentlyOccupiedSet = new Set(currentlyOccupied);
+  const key = ({ x, y }: Vector2) => `${x},${y}`;
+  const occupied = new Set(currentlyOccupied.map(key));
 
   // Add borders of board (except top)
 
   for (let x = -0.5; x <= 10.5; x++) {
-    currentlyOccupiedSet.add({ x, y: -0.5 });
+    occupied.add(key({ x, y: -0.5 }));
   }
 
-  for (let y = 0.5; y <= 24.5; y++) {
-    currentlyOccupiedSet.add({ x: -0.5, y });
-    currentlyOccupiedSet.add({ x: 10.5, y });
+  // Up to 30.5 for sanity check
+  for (let y = 0.5; y <= 30.5; y++) {
+    occupied.add(key({ x: -0.5, y }));
+    occupied.add(key({ x: 10.5, y }));
   }
 
-  return getOccupiedCoordinates(piece).every(
-    (coordinate) => !currentlyOccupiedSet.has(coordinate),
+  return getOccupiedCoordinatesForPiece(piece).some((c) =>
+    occupied.has(key(c)),
   );
 };
 
@@ -179,7 +205,7 @@ export const getRotatedPiece = (
   currentlyOccupied: Vector2[],
   rotateCCW: boolean,
 ): Piece | null => {
-  const pieceCopy: Piece = { ...piece };
+  const pieceCopy: Piece = { ...piece, coordinates: { ...piece.coordinates } };
 
   const newCoords: Vector2 | null = getWallKickPosition(
     piece,
@@ -191,7 +217,7 @@ export const getRotatedPiece = (
   }
 
   pieceCopy.rotation_state =
-    (pieceCopy.rotation_state + (rotateCCW ? 1 : -1)) % 4;
+    (pieceCopy.rotation_state + (rotateCCW ? 1 : 3)) % 4;
   pieceCopy.coordinates = newCoords;
 
   return pieceCopy;
