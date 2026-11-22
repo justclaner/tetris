@@ -33,8 +33,22 @@ export interface Block {
 export interface Board {
   seed: number;
   bag: Generator<PieceType, never, unknown>;
+  piecesDrawn: number;
+  queue: PieceType[]; // next pieces, length QUEUE_SIZE
   blocks: Block[];
   currentPiece: Piece | null;
+  held: PieceType | null;
+  canHold: boolean;
+  score: number;
+  lines: number;
+  level: number;
+  combo: number; // -1 = no streak
+  backToBack: boolean;
+  status: "playing" | "paused" | "over";
+  gravityAcc: number;
+  lockTimer: number;
+  lockResets: number;
+  lastActionWasRotation: boolean;
 }
 
 export interface Piece {
@@ -176,29 +190,42 @@ export const getOccupiedCoordinatesForPiece = (piece: Piece): Vector2[] => {
   );
 };
 
+// Converts coordinates to a key
+const key = ({ x, y }: Vector2): string => `${x},${y}`;
+
+// Floor and side walls (no ceiling)
+const BORDER_KEYS: ReadonlySet<string> = (() => {
+  const keys = new Set<string>();
+  for (let x = -0.5; x <= 10.5; x++) {
+    keys.add(key({ x, y: -0.5 }));
+  }
+  // Up to 30.5 for sanity check
+  for (let y = 0.5; y <= 30.5; y++) {
+    keys.add(key({ x: -0.5, y }));
+    keys.add(key({ x: 10.5, y }));
+  }
+  return keys;
+})();
+
 export const wouldOccupy = (
   piece: Piece,
   currentlyOccupied: Vector2[],
 ): boolean => {
-  const key = ({ x, y }: Vector2) => `${x},${y}`;
   const occupied = new Set(currentlyOccupied.map(key));
-
-  // Add borders of board (except top)
-
-  for (let x = -0.5; x <= 10.5; x++) {
-    occupied.add(key({ x, y: -0.5 }));
-  }
-
-  // Up to 30.5 for sanity check
-  for (let y = 0.5; y <= 30.5; y++) {
-    occupied.add(key({ x: -0.5, y }));
-    occupied.add(key({ x: 10.5, y }));
-  }
-
-  return getOccupiedCoordinatesForPiece(piece).some((c) =>
-    occupied.has(key(c)),
-  );
+  return getOccupiedCoordinatesForPiece(piece).some((c) => {
+    const k = key(c);
+    return BORDER_KEYS.has(k) || occupied.has(k);
+  });
 };
+
+export const isCellBlocked = (
+  cell: Vector2,
+  currentlyOccupied: Vector2[],
+): boolean =>
+  BORDER_KEYS.has(key(cell)) ||
+  currentlyOccupied.some(
+    (occupied) => occupied.x === cell.x && occupied.y === cell.y,
+  );
 
 export const getRotatedPiece = (
   piece: Piece,
