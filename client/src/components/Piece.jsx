@@ -1,7 +1,7 @@
 import React from "react";
 
-const Tetromino = ({ boxWidth, boxHeight, color }) => {
-  return <div>Tetrimino</div>;
+const Piece = ({ boxWidth, boxHeight, color }) => {
+  return <div>Piece</div>;
 };
 
-export default Tetromino;
+export default Piece;

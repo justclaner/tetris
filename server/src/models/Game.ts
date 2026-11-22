@@ -22,7 +22,7 @@ export interface IGame {
   mode: GameMode;
   endReason: EndReason;
   players: Player[];
-  seed: number; // sequence of tetriminos
+  seed: number; // sequence of tetrominos
 }
 
 const statsSchema = new Schema<Stats>(

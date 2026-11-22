@@ -1,7 +1,5 @@
-export interface Coordinate {
-  x: number;
-  y: number;
-}
+import type { Vector2 } from "../utils/types";
+import { getWallKickPosition } from "./srs";
 
 export const PieceType = {
   I: "I",
@@ -17,9 +15,9 @@ export type PieceType = (typeof PieceType)[keyof typeof PieceType];
 
 export interface Piece {
   pieceType: PieceType;
-  box_dimensions: Coordinate; // width (x), height (y) of the bounding box including all rotations
+  box_dimensions: Vector2; // width (x), height (y) of the bounding box including all rotations
   rotation_state: number; // 0, 1, 2, 3 (counter-clockwise)
-  coordinates: Coordinate; // { x, y } coordinates of the axis of rotation on the board (0, 0) at bottom left
+  coordinates: Vector2; // { x, y } coordinates of the axis of rotation on the board (0, 0) at bottom left
 }
 
 export const DEFAULT_PIECES: Record<PieceType, Piece> = {
@@ -68,7 +66,7 @@ export const DEFAULT_PIECES: Record<PieceType, Piece> = {
 };
 
 // Offsets from axis of rotation to the center of the block
-const DEFAULT_BLOCK_OFFSETS: Record<PieceType, Coordinate[]> = {
+const DEFAULT_BLOCK_OFFSETS: Record<PieceType, Vector2[]> = {
   I: [
     { x: -1.5, y: 0.5 },
     { x: -0.5, y: 0.5 },
@@ -113,30 +111,30 @@ const DEFAULT_BLOCK_OFFSETS: Record<PieceType, Coordinate[]> = {
   ],
 };
 
-const rotateCW90 = ({ x, y }: Coordinate): Coordinate => ({
+const rotateCW90 = ({ x, y }: Vector2): Vector2 => ({
   x: y,
   y: -x,
 });
 
-const rotateCCW90 = ({ x, y }: Coordinate): Coordinate => ({
+const rotateCCW90 = ({ x, y }: Vector2): Vector2 => ({
   x: -y,
   y: x,
 });
 
-const rotate180 = ({ x, y }: Coordinate): Coordinate => ({
+const rotate180 = ({ x, y }: Vector2): Vector2 => ({
   x: -x,
   y: -y,
 });
 
-const add = (coord1: Coordinate, coord2: Coordinate): Coordinate => ({
+const add = (coord1: Vector2, coord2: Vector2): Vector2 => ({
   x: coord1.x + coord2.x,
   y: coord1.y + coord2.y,
 });
 
-export const getOccupiedCoordinates = (piece: Piece): Coordinate[] => {
+export const getOccupiedCoordinates = (piece: Piece): Vector2[] => {
   const { pieceType, rotation_state, coordinates } = piece;
 
-  const rotateOffset = (offset: Coordinate): Coordinate => {
+  const rotateOffset = (offset: Vector2): Vector2 => {
     switch (rotation_state) {
       case 1:
         return rotateCCW90(offset);
@@ -152,4 +150,49 @@ export const getOccupiedCoordinates = (piece: Piece): Coordinate[] => {
   return DEFAULT_BLOCK_OFFSETS[pieceType].map((offset) =>
     add(coordinates, rotateOffset(offset)),
   );
+};
+
+export const wouldOccupy = (
+  piece: Piece,
+  currentlyOccupied: Vector2[],
+): boolean => {
+  const currentlyOccupiedSet = new Set(currentlyOccupied);
+
+  // Add borders of board (except top)
+
+  for (let x = -0.5; x <= 10.5; x++) {
+    currentlyOccupiedSet.add({ x, y: -0.5 });
+  }
+
+  for (let y = 0.5; y <= 24.5; y++) {
+    currentlyOccupiedSet.add({ x: -0.5, y });
+    currentlyOccupiedSet.add({ x: 10.5, y });
+  }
+
+  return getOccupiedCoordinates(piece).every(
+    (coordinate) => !currentlyOccupiedSet.has(coordinate),
+  );
+};
+
+export const getRotatedPiece = (
+  piece: Piece,
+  currentlyOccupied: Vector2[],
+  rotateCCW: boolean,
+): Piece | null => {
+  const pieceCopy: Piece = { ...piece };
+
+  const newCoords: Vector2 | null = getWallKickPosition(
+    piece,
+    currentlyOccupied,
+    rotateCCW,
+  );
+  if (newCoords === null) {
+    return null;
+  }
+
+  pieceCopy.rotation_state =
+    (pieceCopy.rotation_state + (rotateCCW ? 1 : -1)) % 4;
+  pieceCopy.coordinates = newCoords;
+
+  return pieceCopy;
 };

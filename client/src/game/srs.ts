@@ -1,0 +1,205 @@
+import type { Vector2 } from "../utils/types";
+import { PieceType, type Piece } from "./pieces";
+import { wouldOccupy } from "./pieces";
+
+const USE_AKIRA: boolean = false;
+
+const NON_I_WALL_KICK_TESTS: Record<string, Vector2[]> = {
+  "0->3": [
+    { x: -1, y: 0 },
+    { x: -1, y: 1 },
+    { x: 0, y: -2 },
+    { x: -1, y: -2 },
+  ],
+  "3->0": [
+    { x: 1, y: 0 },
+    { x: 1, y: -1 },
+    { x: 0, y: 2 },
+    { x: 1, y: 2 },
+  ],
+  "3->2": [
+    { x: 1, y: 0 },
+    { x: 1, y: -1 },
+    { x: 0, y: 2 },
+    { x: 1, y: 2 },
+  ],
+  "2->3": [
+    { x: -1, y: 0 },
+    { x: -1, y: 1 },
+    { x: 0, y: -2 },
+    { x: -1, y: -2 },
+  ],
+  "2->1": [
+    { x: 1, y: 0 },
+    { x: 1, y: 1 },
+    { x: 0, y: -2 },
+    { x: 1, y: -2 },
+  ],
+  "1->2": [
+    { x: -1, y: 0 },
+    { x: -1, y: -1 },
+    { x: 0, y: 2 },
+    { x: -1, y: 2 },
+  ],
+  "1->0": [
+    { x: -1, y: 0 },
+    { x: -1, y: -1 },
+    { x: 0, y: 2 },
+    { x: -1, y: 2 },
+  ],
+  "0->1": [
+    { x: 1, y: 0 },
+    { x: 1, y: 1 },
+    { x: 0, y: -2 },
+    { x: -1, y: -2 },
+  ],
+};
+
+const I_WALL_KICK_TESTS: Record<string, Vector2[]> = {
+  "0->3": [
+    { x: -2, y: 0 },
+    { x: 1, y: 0 },
+    { x: -2, y: -1 },
+    { x: 1, y: 2 },
+  ],
+  "3->0": [
+    { x: 2, y: 0 },
+    { x: -1, y: 0 },
+    { x: 2, y: 1 },
+    { x: -1, y: -2 },
+  ],
+  "3->2": [
+    { x: -1, y: 0 },
+    { x: 2, y: 0 },
+    { x: -1, y: 2 },
+    { x: 2, y: -1 },
+  ],
+  "2->3": [
+    { x: 1, y: 0 },
+    { x: -2, y: 0 },
+    { x: 1, y: -2 },
+    { x: -2, y: 1 },
+  ],
+  "2->1": [
+    { x: 2, y: 0 },
+    { x: -1, y: 0 },
+    { x: 2, y: 1 },
+    { x: -1, y: -2 },
+  ],
+  "1->2": [
+    { x: -2, y: 0 },
+    { x: 1, y: 0 },
+    { x: -2, y: -1 },
+    { x: 1, y: 2 },
+  ],
+  "1->0": [
+    { x: 1, y: 0 },
+    { x: -2, y: 0 },
+    { x: 1, y: -2 },
+    { x: -2, y: 1 },
+  ],
+  "0->1": [
+    { x: -1, y: 0 },
+    { x: 2, y: 0 },
+    { x: -1, y: 2 },
+    { x: 2, y: -1 },
+  ],
+};
+
+const AKIRA_I_WALL_KICK_TESTS: Record<string, Vector2[]> = {
+  "0->3": [
+    { x: -2, y: 0 },
+    { x: 1, y: 0 },
+    { x: 1, y: 2 },
+    { x: -2, y: -1 },
+  ],
+  "3->0": [
+    { x: 2, y: 0 },
+    { x: -1, y: 0 },
+    { x: 2, y: 1 },
+    { x: -1, y: -2 },
+  ],
+  "3->2": [
+    { x: -1, y: 0 },
+    { x: 2, y: 0 },
+    { x: -1, y: 2 },
+    { x: 2, y: -1 },
+  ],
+  "2->3": [
+    { x: -2, y: 0 },
+    { x: 1, y: 0 },
+    { x: -2, y: 1 },
+    { x: 1, y: -1 },
+  ],
+  "2->1": [
+    { x: 2, y: 0 },
+    { x: -1, y: 0 },
+    { x: 2, y: 1 },
+    { x: -1, y: -1 },
+  ],
+  "1->2": [
+    { x: 1, y: 0 },
+    { x: -2, y: 0 },
+    { x: 1, y: 2 },
+    { x: -2, y: -1 },
+  ],
+  "1->0": [
+    { x: -2, y: 0 },
+    { x: 1, y: 0 },
+    { x: -2, y: 1 },
+    { x: 1, y: -2 },
+  ],
+  "0->1": [
+    { x: 2, y: 0 },
+    { x: -1, y: 0 },
+    { x: -1, y: 2 },
+    { x: 2, y: -1 },
+  ],
+};
+
+const getWallKickTests = (piece: Piece, rotateCCW: boolean): Vector2[] => {
+  const initialRotationState = piece.rotation_state;
+  const finalRotationState = (piece.rotation_state + (rotateCCW ? 1 : -1)) % 4;
+  const rotationKey = `${initialRotationState}->${finalRotationState}`;
+
+  if (piece.pieceType == PieceType.I) {
+    return USE_AKIRA
+      ? AKIRA_I_WALL_KICK_TESTS[rotationKey]
+      : I_WALL_KICK_TESTS[rotationKey];
+  }
+
+  return NON_I_WALL_KICK_TESTS[rotationKey];
+};
+
+export const getWallKickPosition = (
+  piece: Piece,
+  currentlyOccupied: Vector2[],
+  rotateCCW: boolean,
+): Vector2 | null => {
+  const pieceCopy: Piece = { ...piece };
+  pieceCopy.rotation_state =
+    (pieceCopy.rotation_state + (rotateCCW ? 1 : -1)) % 4;
+
+  // (0, 0) check
+  if (!wouldOccupy(pieceCopy, currentlyOccupied)) {
+    return pieceCopy.coordinates;
+  }
+
+  const wallKickTests: Vector2[] = getWallKickTests(pieceCopy, rotateCCW);
+  for (const coord of wallKickTests) {
+    pieceCopy.coordinates = coord;
+    if (!wouldOccupy(pieceCopy, currentlyOccupied)) {
+      return pieceCopy.coordinates;
+    }
+  }
+
+  return null;
+};
+
+export const canRotate = (
+  piece: Piece,
+  currentlyOccupied: Vector2[],
+  rotateCCW: boolean,
+): boolean => {
+  return getWallKickPosition(piece, currentlyOccupied, rotateCCW) !== null;
+};
