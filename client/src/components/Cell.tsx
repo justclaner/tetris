@@ -6,7 +6,8 @@ interface CellProps {
 }
 
 const Cell = memo(({ color, ghost = false }: CellProps) => {
-  if (!color) {
+  // color === "" means clear
+  if (color === null) {
     // Empty cell
     return (
       <div className="aspect-square border border-neutral-800 bg-neutral-900" />

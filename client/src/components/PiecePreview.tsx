@@ -41,7 +41,7 @@ const PiecePreview = ({ type }: { type: PieceType | null }) => {
       cells.push(
         <Cell
           key={`${row},${col}`}
-          color={filled.has(`${col},${row}`) ? PieceColor[type] : null}
+          color={filled.has(`${col},${row}`) ? PieceColor[type] : ""}
         />,
       );
     }
