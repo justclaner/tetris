@@ -1,6 +1,5 @@
 import React from "react";
 import Cell from "./Cell";
-import { BOARD_WIDTH, VISIBLE_HEIGHT } from "../game/constants";
 import { getHardMovePreview } from "../game/engine";
 import {
   type Board,
@@ -19,18 +18,20 @@ interface CellData {
 }
 
 const BoardView = ({ board }: Props) => {
-  const cells = new Array<CellData | null>(BOARD_WIDTH * VISIBLE_HEIGHT).fill(
-    null,
-  );
+  const CELL_SIZE_PX = 30;
+
+  const { width, height } = board.config;
+
+  const cells = new Array<CellData | null>(width * height).fill(null);
 
   const putCell = ({ x, y }: Vector2, color: string, ghost: boolean) => {
     const col = Math.floor(x);
     const row = Math.floor(y);
-    if (col < 0 || col >= BOARD_WIDTH || row < 0 || row >= VISIBLE_HEIGHT) {
+    if (col < 0 || col >= width || row < 0 || row >= height) {
       return;
     }
 
-    const key = row * BOARD_WIDTH + col;
+    const key = row * width + col;
 
     cells[key] = { color, ghost };
   };
@@ -59,16 +60,26 @@ const BoardView = ({ board }: Props) => {
   }
 
   const rendered = [];
-  for (let row = VISIBLE_HEIGHT - 1; row >= 0; row--) {
-    for (let col = 0; col < BOARD_WIDTH; col++) {
-      const key = row * BOARD_WIDTH + col;
+  for (let row = height - 1; row >= 0; row--) {
+    for (let col = 0; col < width; col++) {
+      const key = row * width + col;
       rendered.push(
         <Cell key={key} color={cells[key]?.color} ghost={cells[key]?.ghost} />,
       );
     }
   }
 
-  return <div className="grid w-75 grid-cols-10">{rendered}</div>;
+  return (
+    <div
+      className="grid"
+      style={{
+        width: `${width * CELL_SIZE_PX}px`,
+        gridTemplateColumns: `repeat(${width}, 1fr)`,
+      }}
+    >
+      {rendered}
+    </div>
+  );
 };
 
 export default BoardView;

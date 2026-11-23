@@ -1,3 +1,4 @@
+import type { BoardConfig } from "./constants";
 import { wouldOccupy } from "./collision";
 import { PieceType, type Piece } from "./pieces";
 import type { Vector2 } from "../utils/types";
@@ -178,12 +179,13 @@ export const getWallKickPosition = (
   piece: Piece,
   currentlyOccupied: Vector2[],
   rotateCCW: boolean,
+  config: BoardConfig,
 ): Vector2 | null => {
   const pieceCopy: Piece = { ...piece, coordinates: { ...piece.coordinates } };
   pieceCopy.rotation_state = nextRotation(pieceCopy.rotation_state, rotateCCW);
 
   // (0, 0) check
-  if (!wouldOccupy(pieceCopy, currentlyOccupied)) {
+  if (!wouldOccupy(pieceCopy, currentlyOccupied, config)) {
     return pieceCopy.coordinates;
   }
 
@@ -193,7 +195,7 @@ export const getWallKickPosition = (
       x: piece.coordinates.x + coord.x,
       y: piece.coordinates.y + coord.y,
     };
-    if (!wouldOccupy(pieceCopy, currentlyOccupied)) {
+    if (!wouldOccupy(pieceCopy, currentlyOccupied, config)) {
       return pieceCopy.coordinates;
     }
   }
@@ -205,14 +207,18 @@ export const canRotate = (
   piece: Piece,
   currentlyOccupied: Vector2[],
   rotateCCW: boolean,
+  config: BoardConfig,
 ): boolean => {
-  return getWallKickPosition(piece, currentlyOccupied, rotateCCW) !== null;
+  return (
+    getWallKickPosition(piece, currentlyOccupied, rotateCCW, config) !== null
+  );
 };
 
 export const getRotatedPiece = (
   piece: Piece,
   currentlyOccupied: Vector2[],
   rotateCCW: boolean,
+  config: BoardConfig,
 ): Piece | null => {
   const pieceCopy: Piece = { ...piece, coordinates: { ...piece.coordinates } };
 
@@ -220,6 +226,7 @@ export const getRotatedPiece = (
     piece,
     currentlyOccupied,
     rotateCCW,
+    config,
   );
   if (newCoords === null) {
     return null;

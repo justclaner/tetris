@@ -1,13 +1,15 @@
 import { createSevenBag, getNextPieceFromBag } from "./bag";
 import { wouldOccupy } from "./collision";
+
 import {
-  BOARD_WIDTH,
-  VISIBLE_HEIGHT,
+  type BoardConfig,
+  DEFAULT_BOARD_CONFIG,
   QUEUE_SIZE,
   LOCK_DELAY_MS,
   MAX_LOCK_RESETS,
-  SOFT_DROP_FACTOR,
+  DEFAULT_HANDLING_CONFIG,
 } from "./constants";
+
 import {
   type Board,
   type Piece,
@@ -16,6 +18,7 @@ import {
   getOccupiedCoordinatesForPiece,
   DEFAULT_PIECES,
 } from "./pieces";
+
 import { isTSpin, applyScore } from "./scoring";
 import { getRotatedPiece } from "./srs";
 import type { Vector2 } from "../utils/types";
@@ -24,12 +27,31 @@ import type { Vector2 } from "../utils/types";
 Board Setup
 *------------*/
 
+// Get the spawning x coordinate of the axis of rotation of a piece
+// based on the piece type a customizable board width.
+const spawnX = (type: PieceType, width: number): number => {
+  switch (type) {
+    case "I":
+      return Math.floor((width - 4) / 2) + 2;
+    case "O":
+      return Math.floor((width - 2) / 2) + 1;
+    default:
+      return Math.floor((width - 3) / 2) + 1.5;
+  }
+};
+
 // Create a default Piece object based on a given PieceType
-const spawnPiece = (pieceType: PieceType): Piece => {
-  const defaultPiece = DEFAULT_PIECES[pieceType];
+const spawnPiece = (
+  pieceType: PieceType,
+  { width, height }: BoardConfig,
+): Piece => {
+  const { coordinates, ...rest } = DEFAULT_PIECES[pieceType];
   return {
-    ...defaultPiece,
-    coordinates: { ...defaultPiece.coordinates },
+    ...rest,
+    coordinates: {
+      x: spawnX(pieceType, width),
+      y: coordinates.y + height - DEFAULT_BOARD_CONFIG.height,
+    },
   };
 };
 
@@ -42,10 +64,12 @@ const drawPiece = (board: Board): PieceType => {
 };
 
 export const createBoard = (
+  config: BoardConfig = DEFAULT_BOARD_CONFIG,
   seed = Math.floor(Math.random() * 9999999 + 1),
 ): Board => {
   const bag = createSevenBag(seed);
   const board: Board = {
+    config,
     seed,
     bag,
     queue: Array.from({ length: QUEUE_SIZE }, () => getNextPieceFromBag(bag)),
@@ -66,12 +90,12 @@ export const createBoard = (
       gravityAcc: 0,
       lockTimer: 0,
       lockResets: 0,
-      lowestY: 20, // default
+      lowestY: config.height,
     },
     lastActionWasRotation: false,
     softDropping: false,
   };
-  board.currentPiece = spawnPiece(drawPiece(board));
+  board.currentPiece = spawnPiece(drawPiece(board), config);
   board.timing.lowestY = board.currentPiece.coordinates.y; // sanity check
   return board;
 };
@@ -94,6 +118,7 @@ const collidesAt = (
       coordinates: { x: piece.coordinates.x + dx, y: piece.coordinates.y + dy },
     },
     getOccupiedCoordinatesForBoard(board),
+    board.config,
   );
 
 export const getOccupiedCoordinatesForBoard = (board: Board): Vector2[] =>
@@ -193,6 +218,23 @@ export const hardDrop = (board: Board): void => {
   lockPiece(board);
 };
 
+// A hard horizontal move and then hard drop
+export const hardMove = (board: Board, dir: -1 | 1): void => {
+  const piece = board.currentPiece;
+  if (!piece || board.status !== "playing") {
+    return;
+  }
+
+  const landed = getHardMovePreview(piece, board, { x: dir, y: 0 });
+  if (landed === null || landed.x === piece.coordinates.x) {
+    return;
+  }
+
+  board.currentPiece = { ...piece, coordinates: landed };
+  board.lastActionWasRotation = false;
+  onPieceChanged(board);
+};
+
 export const rotate = (board: Board, rotateCCW: boolean): boolean => {
   const p = board.currentPiece;
   if (!p || board.status !== "playing") {
@@ -203,6 +245,7 @@ export const rotate = (board: Board, rotateCCW: boolean): boolean => {
     p,
     getOccupiedCoordinatesForBoard(board),
     rotateCCW,
+    board.config,
   );
   if (rotated === null) {
     return false;
@@ -230,10 +273,16 @@ export const hold = (board: Board): void => {
 
   const incoming = board.held ?? drawPiece(board);
   board.held = p.pieceType;
-  board.currentPiece = spawnPiece(incoming);
+  board.currentPiece = spawnPiece(incoming, board.config);
   board.timing.lowestY = board.currentPiece.coordinates.y;
 
-  if (wouldOccupy(board.currentPiece, getOccupiedCoordinatesForBoard(board))) {
+  if (
+    wouldOccupy(
+      board.currentPiece,
+      getOccupiedCoordinatesForBoard(board),
+      board.config,
+    )
+  ) {
     board.status = "over";
   }
 
@@ -275,12 +324,16 @@ export const lockPiece = (board: Board): void => {
       0;
   board.lastActionWasRotation = false;
 
-  const lockOut = cells.every((cell) => cell.y >= VISIBLE_HEIGHT);
-  board.currentPiece = spawnPiece(drawPiece(board));
+  const lockOut = cells.every((cell) => cell.y >= board.config.height);
+  board.currentPiece = spawnPiece(drawPiece(board), board.config);
   board.timing.lowestY = board.currentPiece.coordinates.y;
   if (
     lockOut ||
-    wouldOccupy(board.currentPiece, getOccupiedCoordinatesForBoard(board))
+    wouldOccupy(
+      board.currentPiece,
+      getOccupiedCoordinatesForBoard(board),
+      board.config,
+    )
   ) {
     board.status = "over"; // also covers block-out
   }
@@ -295,7 +348,7 @@ const clearLines = (board: Board): number => {
   }
 
   const full = [...counts]
-    .filter(([, count]) => count === BOARD_WIDTH)
+    .filter(([, count]) => count === board.config.width)
     .map(([row]) => row); // array destructuring for only first element
   if (full.length === 0) {
     return 0;
@@ -319,28 +372,36 @@ const gravityIntervalMs = (level: number): number => {
   return 1000 * Math.pow(0.8 - (level - 1) * 0.007, level - 1);
 };
 
-export const tick = (board: Board, dtMs: number): void => {
+export const tick = (
+  board: Board,
+  deltaMs: number,
+  softDropFactor: number = DEFAULT_HANDLING_CONFIG.softDropFactor,
+): void => {
   if (board.status !== "playing" || !board.currentPiece) {
     return;
   }
 
   if (isGrounded(board)) {
     board.timing.gravityAcc = 0;
-    board.timing.lockTimer += dtMs;
+    board.timing.lockTimer += deltaMs;
     if (
       board.timing.lockTimer >= LOCK_DELAY_MS ||
       board.timing.lockResets >= MAX_LOCK_RESETS
     ) {
       lockPiece(board);
+      // Re-run with no elapsed time so a held soft drop moves the new piece immediately
+      tick(board, 0, softDropFactor);
     }
     return;
   }
 
   board.timing.lockTimer = 0;
-  board.timing.gravityAcc += dtMs;
+  board.timing.gravityAcc += deltaMs;
+  // The interval is 0 when softDropFactor is Infinity, so the loop below
+  // keeps stepping down until the piece is blocked
   const interval =
     gravityIntervalMs(board.stats.level) /
-    (board.softDropping ? SOFT_DROP_FACTOR : 1);
+    (board.softDropping ? softDropFactor : 1);
 
   while (board.timing.gravityAcc >= interval) {
     board.timing.gravityAcc -= interval;

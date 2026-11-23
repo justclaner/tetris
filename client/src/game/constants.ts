@@ -1,6 +1,21 @@
-export const BOARD_WIDTH = 10;
-export const VISIBLE_HEIGHT = 20;
+export interface BoardConfig {
+  width: number;
+  height: number;
+}
+
+export interface HandlingConfig {
+  dasMs: number; // how long a direction must be held before auto-shift starts
+  arrMs: number; // time between auto-shift steps, 0 = slide instantly to the wall
+  softDropFactor: number; // gravity multiplier while soft dropping, Infinity = instant
+}
+
+export const DEFAULT_BOARD_CONFIG: BoardConfig = { width: 10, height: 20 };
+export const DEFAULT_HANDLING_CONFIG: HandlingConfig = {
+  dasMs: 90,
+  arrMs: 0,
+  softDropFactor: Infinity, // divides gravityIntervalMs() output
+};
+
 export const QUEUE_SIZE = 5;
 export const LOCK_DELAY_MS = 500;
 export const MAX_LOCK_RESETS = 15;
-export const SOFT_DROP_FACTOR = 20;

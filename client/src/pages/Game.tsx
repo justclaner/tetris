@@ -4,6 +4,7 @@ import PiecePreview from "../components/PiecePreview";
 import { useTetris } from "../hooks/useTetris";
 
 const Game = () => {
+  // Pass in { width: ..., height: ...}, { dasMs: ..., arrMs: ..., softDropFactor: ... } to customize
   const { board, restart } = useTetris();
   const { score, lines, level } = board.stats;
 

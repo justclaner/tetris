@@ -1,3 +1,4 @@
+import type { BoardConfig } from "./constants";
 import type { Vector2 } from "../utils/types";
 
 // Color Scheme
@@ -30,6 +31,7 @@ export interface Block {
 }
 
 export interface Board {
+  config: BoardConfig;
   seed: number;
   bag: Generator<PieceType, never, unknown>;
   piecesDrawn: number;

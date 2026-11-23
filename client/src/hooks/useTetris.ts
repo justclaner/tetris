@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
+
+import {
+  DEFAULT_BOARD_CONFIG,
+  DEFAULT_HANDLING_CONFIG,
+  type BoardConfig,
+  type HandlingConfig,
+} from "../game/constants";
+
 import {
   createBoard,
   hardDrop,
+  hardMove,
   hold,
   rotate,
   setSoftDrop,
@@ -9,102 +18,203 @@ import {
   togglePause,
   tryStep,
 } from "../game/engine";
+
 import type { Board } from "../game/pieces";
 
-export const useTetris = () => {
+type Direction = -1 | 1; // -1 == left, 1 == right
+
+interface HorizontalInput {
+  leftHeld: boolean;
+  rightHeld: boolean;
+  activeDirection: Direction | 0; // most recently pressed key that is still held
+  heldMs: number;
+  arrAccumulatorMs: number; // accumulated milliseconds until the next ARR move
+}
+
+const createFreshInput = (): HorizontalInput => ({
+  leftHeld: false,
+  rightHeld: false,
+  activeDirection: 0,
+  heldMs: 0,
+  arrAccumulatorMs: 0,
+});
+
+export const useTetris = (
+  config: BoardConfig = DEFAULT_BOARD_CONFIG,
+  handling: HandlingConfig = DEFAULT_HANDLING_CONFIG,
+) => {
+  // Initialize some variables
   const boardRef = useRef<Board | null>(null);
   if (boardRef.current === null) {
-    boardRef.current = createBoard();
+    boardRef.current = createBoard(config);
   }
+  const inputRef = useRef<HorizontalInput>(createFreshInput());
+  const [, render] = useReducer((renderCount: number) => renderCount + 1, 0);
 
-  // Get a render() function that forces a state update
-  const [, render] = useReducer((n: number) => n + 1, 0);
+  // Lets the long-lived game loop see the latest handling settings
+  const handlingRef = useRef<HandlingConfig>(handling);
+  handlingRef.current = handling;
 
-  // Only create this function once for all re-renders
+  // restart is recreated every time `config` is updated
   const restart = useCallback(() => {
-    boardRef.current = createBoard();
+    boardRef.current = createBoard(config);
     render();
-  }, []);
+  }, [config]);
 
-  // Game loop
+  // Game loop (DAS/ARR run here so they're frame-timed)
   useEffect(() => {
-    let lastMs = performance.now();
-    let requestAnimationFrameId = 0;
+    let lastFrameMs = performance.now();
+    let animationFrameId = 0;
 
-    // Call render() each tick (at most 100ms)
-    const frame = (now: number) => {
-      tick(boardRef.current!, Math.min(now - lastMs, 100));
-      lastMs = now;
+    const frame = (nowMs: number) => {
+      const deltaMs = Math.min(nowMs - lastFrameMs, 100);
+      lastFrameMs = nowMs;
+      const board = boardRef.current!;
+      const input = inputRef.current;
+      const { dasMs, arrMs, softDropFactor } = handlingRef.current;
+
+      // Update the board first so a newly spawned piece sees the held inputs this frame
+      tick(board, deltaMs, softDropFactor);
+
+      // Handle logic for DAS and ARR
+      if (input.activeDirection !== 0 && board.status === "playing") {
+        input.heldMs += deltaMs;
+        if (input.heldMs >= dasMs) {
+          if (arrMs === 0) {
+            hardMove(board, input.activeDirection);
+          } else {
+            input.arrAccumulatorMs += deltaMs;
+            while (input.arrAccumulatorMs >= arrMs) {
+              input.arrAccumulatorMs -= arrMs;
+              if (!tryStep(board, input.activeDirection, 0)) {
+                input.arrAccumulatorMs = 0;
+                break;
+              }
+            }
+          }
+        }
+      }
+
       render();
-      requestAnimationFrameId = requestAnimationFrame(frame);
+      animationFrameId = requestAnimationFrame(frame);
     };
 
-    // Start the loop
-    requestAnimationFrameId = requestAnimationFrame(frame);
-
-    return () => cancelAnimationFrame(requestAnimationFrameId);
+    animationFrameId = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(animationFrameId);
   }, []);
 
-  // Register controls
+  // Register the controls
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const board = boardRef.current!;
+    const pressDirection = (direction: Direction) => {
+      const input = inputRef.current;
+      if (direction === -1) {
+        input.leftHeld = true;
+      } else {
+        input.rightHeld = true;
+      }
 
-      switch (e.code) {
+      input.activeDirection = direction;
+      input.heldMs = 0;
+      input.arrAccumulatorMs = 0;
+
+      tryStep(boardRef.current!, direction, 0);
+    };
+
+    const releaseDirection = (direction: Direction) => {
+      const input = inputRef.current;
+      if (direction === -1) {
+        input.leftHeld = false;
+      } else {
+        input.rightHeld = false;
+      }
+
+      if (input.activeDirection === direction) {
+        // Fall back to the other key if it is still held
+        if (input.leftHeld) {
+          input.activeDirection = -1;
+        } else if (input.rightHeld) {
+          input.activeDirection = 1;
+        } else {
+          input.activeDirection = 0;
+        }
+        input.heldMs = 0;
+        input.arrAccumulatorMs = 0;
+      }
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      const board = boardRef.current!;
+      switch (event.code) {
         case "ArrowLeft":
-          tryStep(board, -1, 0);
+          if (!event.repeat) {
+            pressDirection(-1);
+          }
           break;
         case "ArrowRight":
-          tryStep(board, 1, 0);
+          if (!event.repeat) {
+            pressDirection(1);
+          }
           break;
         case "ArrowDown":
           setSoftDrop(board, true);
           break;
         case "ArrowUp":
         case "KeyX":
-          if (!e.repeat) {
+          if (!event.repeat) {
             rotate(board, false);
           }
           break;
         case "KeyZ":
-          if (!e.repeat) {
+          if (!event.repeat) {
             rotate(board, true);
           }
           break;
         case "Space":
-          if (!e.repeat) {
+          if (!event.repeat) {
             hardDrop(board);
           }
           break;
         case "KeyC":
         case "ShiftLeft":
-          if (!e.repeat) {
+          if (!event.repeat) {
             hold(board);
           }
           break;
         case "KeyP":
         case "Escape":
-          if (!e.repeat) {
+          if (!event.repeat) {
             togglePause(board);
           }
           break;
         default:
           return;
       }
+      event.preventDefault();
     };
 
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code === "ArrowDown") {
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.code === "ArrowLeft") {
+        releaseDirection(-1);
+      } else if (event.code === "ArrowRight") {
+        releaseDirection(1);
+      } else if (event.code === "ArrowDown") {
         setSoftDrop(boardRef.current!, false);
       }
     };
 
+    // Avoid stuck keys if the window loses focus mid-hold
+    const onBlur = () => {
+      inputRef.current = createFreshInput();
+      setSoftDrop(boardRef.current!, false);
+    };
+
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
-
+    window.addEventListener("blur", onBlur);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
     };
   }, []);
 

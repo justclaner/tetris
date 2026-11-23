@@ -17,8 +17,9 @@ export const isTSpin = (board: Board, piece: Piece): boolean => {
     [1, 1],
   ];
   return (
-    corners.filter(([dx, dy]) => isCellBlocked({ x: x + dx, y: y + dy }, occ))
-      .length >= 3
+    corners.filter(([dx, dy]) =>
+      isCellBlocked({ x: x + dx, y: y + dy }, occ, board.config),
+    ).length >= 3
   );
 };
 
