@@ -11,7 +11,7 @@ export interface HandlingConfig {
 
 export const DEFAULT_BOARD_CONFIG: BoardConfig = { width: 10, height: 20 };
 export const DEFAULT_HANDLING_CONFIG: HandlingConfig = {
-  dasMs: 90,
+  dasMs: 120,
   arrMs: 0,
   softDropFactor: Infinity, // divides gravityIntervalMs() output
 };
