@@ -8,6 +8,9 @@ import {
   LOCK_DELAY_MS,
   MAX_LOCK_RESETS,
   DEFAULT_HANDLING_CONFIG,
+  type GameMode,
+  type EndReason,
+  SPRINT_LINES,
 } from "./constants";
 
 import {
@@ -63,13 +66,21 @@ const drawPiece = (board: Board): PieceType => {
   return next;
 };
 
-export const createBoard = (
-  config: BoardConfig = DEFAULT_BOARD_CONFIG,
+interface CreateBoardOptions {
+  config?: BoardConfig;
+  mode?: GameMode;
+  seed?: number;
+}
+
+export const createBoard = ({
+  config = DEFAULT_BOARD_CONFIG,
+  mode = "endless",
   seed = Math.floor(Math.random() * 9999999 + 1),
-): Board => {
+}: CreateBoardOptions = {}): Board => {
   const bag = createSevenBag(seed);
   const board: Board = {
     config,
+    mode,
     seed,
     bag,
     queue: Array.from({ length: QUEUE_SIZE }, () => getNextPieceFromBag(bag)),
@@ -84,6 +95,8 @@ export const createBoard = (
       level: 1,
       combo: -1,
       backToBack: false,
+      timeMs: 0,
+      pieces: 0,
     },
     status: "playing",
     timing: {
@@ -298,6 +311,13 @@ export const hold = (board: Board): void => {
 Piece Placing
 *------------------------------*/
 
+const isSprintCompleted = (board: Board): boolean =>
+  board.mode === "sprint40" && board.stats.lines >= SPRINT_LINES;
+
+// Only meaningful once board.status === "over"
+export const getEndReason = (board: Board): EndReason =>
+  isSprintCompleted(board) ? "completed" : "topout";
+
 // Place the actual piece on the board
 export const lockPiece = (board: Board): void => {
   const piece = board.currentPiece;
@@ -314,6 +334,8 @@ export const lockPiece = (board: Board): void => {
     });
   }
 
+  board.stats.pieces++;
+
   const cleared = clearLines(board);
   applyScore(board, cleared, tSpin);
 
@@ -328,6 +350,7 @@ export const lockPiece = (board: Board): void => {
   board.currentPiece = spawnPiece(drawPiece(board), board.config);
   board.timing.lowestY = board.currentPiece.coordinates.y;
   if (
+    isSprintCompleted(board) ||
     lockOut ||
     wouldOccupy(
       board.currentPiece,
@@ -335,7 +358,7 @@ export const lockPiece = (board: Board): void => {
       board.config,
     )
   ) {
-    board.status = "over"; // also covers block-out
+    board.status = "over"; // also covers block-out and sprint completion
   }
 };
 
@@ -380,6 +403,8 @@ export const tick = (
   if (board.status !== "playing" || !board.currentPiece) {
     return;
   }
+
+  board.stats.timeMs += deltaMs;
 
   if (isGrounded(board)) {
     board.timing.gravityAcc = 0;

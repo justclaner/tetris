@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { handleApiError } from "../utils/helper";
-import { baseServerUrl } from "../utils/config";
+import { BASE_SERVER_URL } from "../utils/config";
 
 const Signup = () => {
   const navigate = useNavigate();
@@ -30,7 +30,7 @@ const Signup = () => {
 
     try {
       await axios.post(
-        `${baseServerUrl}/users/register`,
+        `${BASE_SERVER_URL}/users/register`,
         { username, email, password },
         { withCredentials: true },
       );

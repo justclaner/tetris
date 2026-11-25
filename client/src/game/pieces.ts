@@ -1,4 +1,4 @@
-import type { BoardConfig } from "./constants";
+import type { BoardConfig, GameMode } from "./constants";
 import type { Vector2 } from "../utils/types";
 
 // Color Scheme
@@ -32,6 +32,7 @@ export interface Block {
 
 export interface Board {
   config: BoardConfig;
+  mode: GameMode;
   seed: number;
   bag: Generator<PieceType, never, unknown>;
   piecesDrawn: number;
@@ -46,6 +47,8 @@ export interface Board {
     level: number;
     combo: number; // -1 = no streak
     backToBack: boolean;
+    timeMs: number;
+    pieces: number;
   };
   status: "playing" | "paused" | "over";
   timing: {

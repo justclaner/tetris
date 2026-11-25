@@ -2,7 +2,7 @@
 
 Base URL (local): `http://localhost:5050`
 
-Requests and responses are JSON. Endpoints marked 🔒 need the header `Authorization: Bearer <token>` (token comes from register or login).
+Requests and responses are JSON. Endpoints marked need the header `Authorization: Bearer <token>` (token comes from register or login).
 
 Errors are returned as `{ "error": string }`.
 
@@ -10,11 +10,12 @@ Errors are returned as `{ "error": string }`.
 
 ```ts
 User   = { _id: string, username: string, email: string, createdAt: string, updatedAt: string }
-Stats  = { score: number, lines: number, timeMs: number }
+Stats  = { score: number, lines: number, timeMs: number, pieces: number }
+BoardConfig = { width: number, height: number }
 Player = { kind: "user" | "cpu", userId?: string, cpuLevel?: number, won?: boolean, stats: Stats }
 Game   = { _id: string, matchId?: string, mode: "sprint40" | "endless" | "versus",
            endReason: "completed" | "topout" | "quit", players: Player[], seed: number,
-           createdAt: string, updatedAt: string }
+           boardConfig: BoardConfig, createdAt: string, updatedAt: string }
 ```
 
 ---
@@ -55,7 +56,7 @@ Log in.
 - **Output:** `{ user: User, token: string }`
 - **Notes:** returns 401 for wrong credentials.
 
-### PUT `/api/users/update` 🔒
+### PUT `/api/users/update`
 
 Update the logged-in user's username and/or email.
 
@@ -63,7 +64,7 @@ Update the logged-in user's username and/or email.
 - **Output:** `User`
 - **Notes:** if the body is empty, the current user is returned unchanged.
 
-### DELETE `/api/users/delete` 🔒
+### DELETE `/api/users/delete`
 
 Delete the logged-in user's account.
 
@@ -74,7 +75,7 @@ Delete the logged-in user's account.
 
 ## Games
 
-### POST `/api/games/create` 🔒
+### POST `/api/games/create`
 
 Save a finished game for the logged-in user.
 
@@ -97,3 +98,10 @@ Save a finished game for the logged-in user.
   - A `sprint40` game with `endReason: "completed"` needs `stats.lines >= 40`.
   - Your own player entry comes from the token, so don't send a user id.
   - With a `matchId`, the first player's submission creates the game and the opponent's submission with the same `matchId` is added to it. Submitting the same `matchId` twice returns 409.
+
+### DELETE `/api/games/:gameId`
+
+Delete a game you played in.
+
+- **Output:** `{ acknowledged: boolean, deletedCount: number }`
+- **Notes:** 404 if the game doesn't exist or you weren't a player.

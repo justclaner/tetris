@@ -1,38 +1,72 @@
 import { Request, Response } from "express";
-import { Error as MongooseError, Types } from "mongoose";
+import { Types } from "mongoose";
+import type { QueryFilter } from "mongoose";
 import {
-  IGame,
   Game,
+  IGame,
   GameMode,
-  EndReason,
   Player,
   Stats,
+  BoardConfig,
+  GAME_MODES,
+  END_REASONS,
+  SPRINT_LINES,
+  DEFAULT_BOARD_CONFIG,
+  MIN_BOARD_SIZE,
+  MAX_BOARD_SIZE,
 } from "../models/Game";
-import type { QueryFilter } from "mongoose";
-import { AuthRequest } from "../utils/types";
 import { User } from "../models/User";
+import { sendError } from "../utils/errors";
+import { AuthRequest } from "../utils/types";
 
-const MODES: readonly GameMode[] = ["sprint40", "endless", "versus"];
-const END_REASONS: readonly EndReason[] = ["completed", "topout", "quit"];
-
-const isRecord = (obj: unknown): obj is Record<string, unknown> => {
-  return typeof obj === "object" && obj !== null && !Array.isArray(obj);
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 };
 
-const isNum = (obj: unknown): obj is number => {
-  return typeof obj === "number" && Number.isFinite(obj) && obj >= 0;
+const isNonNegativeNumber = (value: unknown): value is number => {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
 };
 
-// Returns null if not in the right format
-const parseStats = (obj: unknown): Stats | null => {
-  if (!isRecord(obj)) {
+const isBoardDimension = (value: unknown): value is number => {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= MIN_BOARD_SIZE &&
+    value <= MAX_BOARD_SIZE
+  );
+};
+
+// Returns null if not in the right format. `pieces` is optional for older clients.
+const parseStats = (value: unknown): Stats | null => {
+  if (!isRecord(value)) {
     return null;
   }
-  const { score, lines, timeMs } = obj;
-  if (!isNum(score) || !isNum(lines) || !isNum(timeMs)) {
+  const { score, lines, timeMs } = value;
+  const pieces = value.pieces ?? 0;
+  if (
+    !isNonNegativeNumber(score) ||
+    !isNonNegativeNumber(lines) ||
+    !isNonNegativeNumber(timeMs) ||
+    !isNonNegativeNumber(pieces)
+  ) {
     return null;
   }
-  return { score, lines, timeMs };
+  return { score, lines, timeMs, pieces };
+};
+
+// Returns null if not in the right format, the default board if omitted
+const parseBoardConfig = (value: unknown): BoardConfig | null => {
+  if (value === undefined) {
+    return { ...DEFAULT_BOARD_CONFIG };
+  }
+  if (!isRecord(value)) {
+    return null;
+  }
+  const { width, height } = value;
+  if (!isBoardDimension(width) || !isBoardDimension(height)) {
+    return null;
+  }
+  return { width, height };
 };
 
 interface GetGamesQuery {
@@ -56,16 +90,17 @@ export const getGames = async (
       filter._id = id;
     } else {
       if (username) {
-        const user = await User.findOne({ username: username }).select("_id");
+        const user = await User.findOne({ username }).select("_id");
         if (!user) {
           return res.status(200).json([]);
         }
         filter["players.userId"] = user._id;
       }
 
-      let validMode: GameMode | undefined;
       if (mode) {
-        validMode = MODES.find((m) => m === mode);
+        const validMode: GameMode | undefined = GAME_MODES.find(
+          (candidate) => candidate === mode,
+        );
         if (!validMode) {
           return res.status(400).json({ error: "Invalid 'mode'" });
         }
@@ -73,17 +108,17 @@ export const getGames = async (
       }
 
       if (seed) {
-        const seedNum = Number(seed);
-        if (!Number.isInteger(seedNum)) {
-          return res.status(400).json({ error: "Invalid 'seed' (integer)  " });
+        const seedNumber = Number(seed);
+        if (!Number.isInteger(seedNumber)) {
+          return res.status(400).json({ error: "Invalid 'seed' (integer)" });
         }
-        filter.seed = seedNum;
+        filter.seed = seedNumber;
       }
     }
 
-    const pageNum = Math.max(1, parseInt(page, 10));
+    const pageNumber = Math.max(1, parseInt(page, 10));
     const limit = Math.max(1, parseInt(perPage, 10));
-    const offset = (pageNum - 1) * limit;
+    const offset = (pageNumber - 1) * limit;
 
     const games = await Game.find(filter)
       .sort({ createdAt: -1 })
@@ -92,19 +127,8 @@ export const getGames = async (
       .exec();
 
     return res.status(200).json(games);
-  } catch (err: unknown) {
-    if (err instanceof Error && "code" in err && err.code === 11000) {
-      return res
-        .status(409)
-        .json({ error: "You already submitted this match" });
-    }
-    if (err instanceof MongooseError) {
-      return res.status(400).json({ error: err.message });
-    }
-    if (err instanceof Error) {
-      return res.status(500).json({ error: err.message });
-    }
-    return res.status(500).json({ error: "Unknown error" });
+  } catch (error: unknown) {
+    return sendError(res, error);
   }
 };
 
@@ -112,11 +136,13 @@ interface CreateGameBody {
   mode?: unknown;
   endReason?: unknown;
   seed?: unknown;
+  boardConfig?: unknown;
   won?: unknown;
   stats?: unknown;
   matchId?: unknown;
   cpuOpponents?: unknown;
 }
+
 export const createGame = async (
   req: AuthRequest<{}, any, CreateGameBody>,
   res: Response,
@@ -130,14 +156,16 @@ export const createGame = async (
 
   // Validation for the request body
   // each result is stored so it is narrowed to a real type
-  const mode = MODES.find((m) => m === body.mode);
+  const mode = GAME_MODES.find((candidate) => candidate === body.mode);
   if (!mode) {
     return res
       .status(400)
       .json({ error: "Missing or invalid body field 'mode'" });
   }
 
-  const endReason = END_REASONS.find((r) => r === body.endReason);
+  const endReason = END_REASONS.find(
+    (candidate) => candidate === body.endReason,
+  );
   if (!endReason) {
     return res
       .status(400)
@@ -149,6 +177,13 @@ export const createGame = async (
     return res
       .status(400)
       .json({ error: "Missing or invalid body field 'seed' (integer)" });
+  }
+
+  const boardConfig = parseBoardConfig(body.boardConfig);
+  if (!boardConfig) {
+    return res.status(400).json({
+      error: `Invalid body field 'boardConfig' (integer width and height, ${MIN_BOARD_SIZE}-${MAX_BOARD_SIZE})`,
+    });
   }
 
   const stats = parseStats(body.stats);
@@ -166,37 +201,53 @@ export const createGame = async (
     return res.status(400).json({ error: "Invalid body field 'matchId'" });
   }
 
-  const rawCpus = body.cpuOpponents ?? [];
-  if (!Array.isArray(rawCpus)) {
+  const rawCpuOpponents = body.cpuOpponents ?? [];
+  if (!Array.isArray(rawCpuOpponents)) {
     return res.status(400).json({ error: "'cpuOpponents' must be an array" });
   }
 
   // Create the cpu Player objects if relevant
-  const cpus: Player[] = [];
-  for (const cpu of rawCpus) {
-    const cpuStats = isRecord(cpu) ? parseStats(cpu.stats) : null;
-    const level = isRecord(cpu) ? cpu.cpuLevel : undefined;
-    if (!cpuStats || typeof level !== "number" || !Number.isInteger(level)) {
+  const cpuPlayers: Player[] = [];
+  for (const rawCpu of rawCpuOpponents) {
+    const cpuStats = isRecord(rawCpu) ? parseStats(rawCpu.stats) : null;
+    const cpuLevel = isRecord(rawCpu) ? rawCpu.cpuLevel : undefined;
+    if (
+      !cpuStats ||
+      typeof cpuLevel !== "number" ||
+      !Number.isInteger(cpuLevel)
+    ) {
       return res.status(400).json({ error: "Invalid 'cpuOpponents' entry" });
     }
-    cpus.push({ kind: "cpu", cpuLevel: level, stats: cpuStats });
+    cpuPlayers.push({ kind: "cpu", cpuLevel, stats: cpuStats });
   }
 
   // Validation for mode-specific rules
-  if (mode !== "versus" && (cpus.length > 0 || matchId !== undefined)) {
+  const hasCpuOpponents = cpuPlayers.length > 0;
+  const hasMatchId = matchId !== undefined;
+
+  if (mode !== "versus" && (hasCpuOpponents || hasMatchId)) {
     return res.status(400).json({ error: "Only versus games have opponents" });
   }
-  if (mode === "versus" && cpus.length > 0 === (matchId !== undefined)) {
+  if (mode === "versus" && hasCpuOpponents === hasMatchId) {
     return res
       .status(400)
       .json({ error: "Versus needs either `cpuOpponents` or a `matchId`" });
   }
-  if (mode === "sprint40" && endReason === "completed" && stats.lines < 40) {
-    return res.status(400).json({ error: "A completed sprint needs 40 lines" });
+  if (mode === "endless" && endReason === "completed") {
+    return res.status(400).json({ error: "Endless games cannot be completed" });
+  }
+  if (
+    mode === "sprint40" &&
+    endReason === "completed" &&
+    stats.lines < SPRINT_LINES
+  ) {
+    return res
+      .status(400)
+      .json({ error: `A completed sprint needs ${SPRINT_LINES} lines` });
   }
 
-  // me is the player for which their client sent this request
-  const me: Player = {
+  // currentPlayer is the player for which their client sent this request
+  const currentPlayer: Player = {
     kind: "user",
     userId: new Types.ObjectId(userId),
     won: mode === "versus" ? body.won === true : undefined,
@@ -207,8 +258,11 @@ export const createGame = async (
     // Human vs human -> merge into the shared game (matchId should be the same)
     if (matchId !== undefined) {
       const game = await Game.findOneAndUpdate(
-        { matchId, "players.userId": { $ne: me.userId } },
-        { $setOnInsert: { mode, endReason, seed }, $push: { players: me } },
+        { matchId, "players.userId": { $ne: currentPlayer.userId } },
+        {
+          $setOnInsert: { mode, endReason, seed, boardConfig },
+          $push: { players: currentPlayer },
+        },
         { upsert: true, new: true },
       );
       return res.status(201).json(game);
@@ -219,42 +273,36 @@ export const createGame = async (
       mode,
       endReason,
       seed,
-      players: [me, ...cpus],
+      boardConfig,
+      players: [currentPlayer, ...cpuPlayers],
     });
     return res.status(201).json(game);
-  } catch (err: unknown) {
-    if (err instanceof Error && "code" in err && err.code === 11000) {
-      return res
-        .status(409)
-        .json({ error: "You already submitted this match" });
-    }
-    if (err instanceof MongooseError) {
-      return res.status(400).json({ error: err.message });
-    }
-    if (err instanceof Error) {
-      return res.status(500).json({ error: err.message });
-    }
-    return res.status(500).json({ error: "Unknown error" });
+  } catch (error: unknown) {
+    return sendError(res, error, "You already submitted this match");
   }
 };
 
-export const deleteGame = async (req: Request, res: Response) => {
-  const { gameId } = req.params;
+export const deleteGame = async (
+  req: AuthRequest<{ gameId: string }>,
+  res: Response,
+) => {
+  const userId = req.userId;
+  if (!userId) {
+    return res.status(401).json({ error: "Not authenticated!" });
+  }
+
   try {
-    const result = await Game.deleteOne({ _id: gameId });
+    // Only players in a game may delete it. (For human-vs-human games this
+    // removes the opponent's record too; consider $pull-ing the player instead.)
+    const result = await Game.deleteOne({
+      _id: req.params.gameId,
+      "players.userId": new Types.ObjectId(userId),
+    });
+    if (result.deletedCount === 0) {
+      return res.status(404).json({ error: "Game not found" });
+    }
     return res.status(200).json(result);
-  } catch (err: unknown) {
-    if (err instanceof Error && "code" in err && err.code === 11000) {
-      return res
-        .status(409)
-        .json({ error: "You already submitted this match" });
-    }
-    if (err instanceof MongooseError) {
-      return res.status(400).json({ error: err.message });
-    }
-    if (err instanceof Error) {
-      return res.status(500).json({ error: err.message });
-    }
-    return res.status(500).json({ error: "Unknown error" });
+  } catch (error: unknown) {
+    return sendError(res, error);
   }
 };

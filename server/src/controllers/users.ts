@@ -5,6 +5,9 @@ import type { QueryFilter } from "mongoose";
 import { signToken } from "../utils/jwt";
 import { getHashedString, compareToHash } from "../utils/hash";
 import { AuthRequest } from "../utils/types";
+import { sendError } from "../utils/errors";
+
+const AUTH_COOKIE_MAX_AGE_MS = 7 * 24 * 3600 * 1000;
 
 interface GetUsersRequestQueryParams {
   id?: Types.ObjectId;
@@ -13,6 +16,19 @@ interface GetUsersRequestQueryParams {
   page?: string;
   perPage?: string;
 }
+
+const setAuthCookie = (res: Response, token: string): void => {
+  const isProduction = process.env.NODE_ENV === "production";
+  res.cookie("jwt_token", token, {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
+    maxAge: AUTH_COOKIE_MAX_AGE_MS,
+  });
+};
+
+const escapeRegex = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const getUsers = async (
   req: Request<{}, any, any, GetUsersRequestQueryParams>,
@@ -25,10 +41,10 @@ export const getUsers = async (
       filter._id = id;
     } else {
       if (username) {
-        filter.username = { $regex: username, $options: "i" };
+        filter.username = { $regex: escapeRegex(username), $options: "i" };
       }
       if (email) {
-        filter.email = { $regex: email, $options: "i" };
+        filter.email = { $regex: escapeRegex(email), $options: "i" };
       }
     }
 
@@ -42,13 +58,8 @@ export const getUsers = async (
       .exec();
 
     return res.json(users);
-  } catch (err: unknown) {
-    if (err instanceof MongooseError) {
-      return res.status(400).json({ error: err.message });
-    }
-    if (err instanceof Error) {
-      return res.status(500).json({ error: err.message });
-    }
+  } catch (error: unknown) {
+    return sendError(res, error);
   }
 };
 
@@ -88,14 +99,10 @@ export const registerUser = async (
     const hash = await getHashedString(password);
     const user = await User.create({ username, email, password: hash });
     const token = signToken(user.id);
+    setAuthCookie(res, token);
     return res.status(201).json({ user, token });
-  } catch (err: unknown) {
-    if (err instanceof MongooseError) {
-      return res.status(400).json({ error: err.message });
-    }
-    if (err instanceof Error) {
-      return res.status(500).json({ error: err.message });
-    }
+  } catch (error: unknown) {
+    return sendError(res, error);
   }
 };
 
@@ -115,22 +122,11 @@ export const loginUser = async (req: Request, res: Response) => {
 
     const token = signToken(user.id);
 
-    const isProd = process.env.NODE_ENV === "production";
-    res.cookie("jwt_token", token, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: isProd ? "none" : "lax",
-      maxAge: 7 * 24 * 3600 * 1000,
-    });
+    setAuthCookie(res, token);
 
     return res.json({ user, token });
-  } catch (err: unknown) {
-    if (err instanceof MongooseError) {
-      return res.status(400).json({ error: err.message });
-    }
-    if (err instanceof Error) {
-      return res.status(500).json({ error: err.message });
-    }
+  } catch (error: unknown) {
+    return sendError(res, error);
   }
 };
 
@@ -176,13 +172,8 @@ export const updateUser = async (
 
     await user.save();
     return res.status(200).json(user);
-  } catch (err: unknown) {
-    if (err instanceof MongooseError) {
-      return res.status(400).json({ error: err.message });
-    }
-    if (err instanceof Error) {
-      return res.status(500).json({ error: err.message });
-    }
+  } catch (error: unknown) {
+    return sendError(res, error);
   }
 };
 
@@ -191,12 +182,7 @@ export const deleteUser = async (req: AuthRequest, res: Response) => {
   try {
     const result = await User.deleteOne({ _id: userId });
     return res.status(200).json(result);
-  } catch (err: unknown) {
-    if (err instanceof MongooseError) {
-      return res.status(400).json({ error: err.message });
-    }
-    if (err instanceof Error) {
-      return res.status(500).json({ error: err.message });
-    }
+  } catch (error: unknown) {
+    return sendError(res, error);
   }
 };

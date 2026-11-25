@@ -4,6 +4,7 @@ import {
   DEFAULT_BOARD_CONFIG,
   DEFAULT_HANDLING_CONFIG,
   type BoardConfig,
+  type GameMode,
   type HandlingConfig,
 } from "../game/constants";
 
@@ -42,11 +43,12 @@ const createFreshInput = (): HorizontalInput => ({
 export const useTetris = (
   config: BoardConfig = DEFAULT_BOARD_CONFIG,
   handling: HandlingConfig = DEFAULT_HANDLING_CONFIG,
+  mode: GameMode = "endless",
 ) => {
   // Initialize some variables
   const boardRef = useRef<Board | null>(null);
   if (boardRef.current === null) {
-    boardRef.current = createBoard(config);
+    boardRef.current = createBoard({ config, mode });
   }
   const inputRef = useRef<HorizontalInput>(createFreshInput());
   const [, render] = useReducer((renderCount: number) => renderCount + 1, 0);
@@ -57,7 +59,7 @@ export const useTetris = (
 
   // restart is recreated every time `config` is updated
   const restart = useCallback(() => {
-    boardRef.current = createBoard(config);
+    boardRef.current = createBoard({ config, mode });
     render();
   }, [config]);
 

@@ -19,3 +19,7 @@ export const DEFAULT_HANDLING_CONFIG: HandlingConfig = {
 export const QUEUE_SIZE = 5;
 export const LOCK_DELAY_MS = 500;
 export const MAX_LOCK_RESETS = 15;
+
+export type GameMode = "sprint40" | "endless" | "versus";
+export type EndReason = "completed" | "topout" | "quit";
+export const SPRINT_LINES = 40;
