@@ -1,4 +1,3 @@
-import React from "react";
 import BoardView from "../components/BoardView";
 import PiecePreview from "../components/PiecePreview";
 import { useTetris } from "../hooks/useTetris";
