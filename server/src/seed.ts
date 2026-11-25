@@ -3,18 +3,33 @@ import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import { connectDB } from "./config/db";
 import { User } from "./models/User";
-import { Game, IGame, Stats } from "./models/Game";
+import {
+  Game,
+  IGame,
+  Stats,
+  BoardConfig,
+  DEFAULT_BOARD_CONFIG,
+} from "./models/Game";
 
 export interface SeedOptions {
   users?: number;
   games?: number;
 }
 
-const stats = (i: number, lines: number): Stats => ({
+const buildStats = (gameIndex: number, lines: number): Stats => ({
   lines,
   score: lines * 100,
-  timeMs: 60_000 + i * 1000,
+  timeMs: 60_000 + gameIndex * 1000,
+  pieces: Math.round(lines * 2.5),
 });
+
+// Every sixth game uses a narrower board so per-board-size queries have data
+const buildBoardConfig = (gameIndex: number): BoardConfig => {
+  if (gameIndex % 6 === 5) {
+    return { width: 8, height: 20 };
+  }
+  return { ...DEFAULT_BOARD_CONFIG };
+};
 
 // Wipes users + games, then inserts:
 //   users: user1..userN, user{n}@example.com, password pass{n}
@@ -33,71 +48,114 @@ export const seedDatabase = async ({
   await User.deleteMany({});
 
   const userDocs = [];
-  for (let n = 1; n <= userCount; n++) {
+  for (let userNumber = 1; userNumber <= userCount; userNumber++) {
     userDocs.push({
-      username: `user${n}`,
-      email: `user${n}@example.com`,
+      username: `user${userNumber}`,
+      email: `user${userNumber}@example.com`,
       // low cost factor keeps seeding fast; compare() works with any cost
-      password: await bcrypt.hash(`pass${n}`, 4),
+      password: await bcrypt.hash(`pass${userNumber}`, 4),
     });
   }
   const users = await User.insertMany(userDocs);
 
   const gameDocs: IGame[] = [];
-  for (let i = 0; i < gameCount; i++) {
-    const n = i + 1;
-    const a = users[i % users.length]._id;
-    let kind = i % 5;
-    if (kind === 4 && users.length < 2) {
-      kind = 3; // human match needs 2 users
+  for (let gameIndex = 0; gameIndex < gameCount; gameIndex++) {
+    const gameNumber = gameIndex + 1;
+    const primaryUserId = users[gameIndex % users.length]._id;
+    const boardConfig = buildBoardConfig(gameIndex);
+    let gameKind = gameIndex % 5;
+    if (gameKind === 4 && users.length < 2) {
+      gameKind = 3; // human match needs 2 users
     }
 
-    switch (kind) {
+    switch (gameKind) {
       case 0:
         gameDocs.push({
           mode: "sprint40",
           endReason: "completed",
-          seed: n,
-          players: [{ kind: "user", userId: a, stats: stats(i, 40) }],
+          seed: gameNumber,
+          boardConfig,
+          players: [
+            {
+              kind: "user",
+              userId: primaryUserId,
+              stats: buildStats(gameIndex, 40),
+            },
+          ],
         });
         break;
       case 1:
         gameDocs.push({
           mode: "endless",
           endReason: "topout",
-          seed: n,
-          players: [{ kind: "user", userId: a, stats: stats(i, 100) }],
+          seed: gameNumber,
+          boardConfig,
+          players: [
+            {
+              kind: "user",
+              userId: primaryUserId,
+              stats: buildStats(gameIndex, 100),
+            },
+          ],
         });
         break;
       case 2:
         gameDocs.push({
           mode: "sprint40",
           endReason: "quit",
-          seed: n,
-          players: [{ kind: "user", userId: a, stats: stats(i, 20) }],
+          seed: gameNumber,
+          boardConfig,
+          players: [
+            {
+              kind: "user",
+              userId: primaryUserId,
+              stats: buildStats(gameIndex, 20),
+            },
+          ],
         });
         break;
       case 3:
         gameDocs.push({
           mode: "versus",
           endReason: "topout",
-          seed: n,
+          seed: gameNumber,
+          boardConfig,
           players: [
-            { kind: "user", userId: a, won: true, stats: stats(i, 60) },
-            { kind: "cpu", cpuLevel: (i % 10) + 1, stats: stats(i, 45) },
+            {
+              kind: "user",
+              userId: primaryUserId,
+              won: true,
+              stats: buildStats(gameIndex, 60),
+            },
+            {
+              kind: "cpu",
+              cpuLevel: (gameIndex % 10) + 1,
+              stats: buildStats(gameIndex, 45),
+            },
           ],
         });
         break;
       case 4: {
-        const b = users[(i + 1) % users.length]._id;
+        const opponentUserId = users[(gameIndex + 1) % users.length]._id;
         gameDocs.push({
-          matchId: `seed-match-${n}`,
+          matchId: `seed-match-${gameNumber}`,
           mode: "versus",
           endReason: "topout",
-          seed: n,
+          seed: gameNumber,
+          boardConfig,
           players: [
-            { kind: "user", userId: a, won: true, stats: stats(i, 70) },
-            { kind: "user", userId: b, won: false, stats: stats(i, 55) },
+            {
+              kind: "user",
+              userId: primaryUserId,
+              won: true,
+              stats: buildStats(gameIndex, 70),
+            },
+            {
+              kind: "user",
+              userId: opponentUserId,
+              won: false,
+              stats: buildStats(gameIndex, 55),
+            },
           ],
         });
         break;
@@ -111,11 +169,13 @@ export const seedDatabase = async ({
 
 // CLI: npm run seed -- --users=10 --games=50
 const readNumberArg = (name: string): number | undefined => {
-  const arg = process.argv.find((a) => a.startsWith(`--${name}=`));
-  if (!arg) {
+  const argument = process.argv.find((candidate) =>
+    candidate.startsWith(`--${name}=`),
+  );
+  if (!argument) {
     return undefined;
   }
-  const value = Number(arg.split("=")[1]);
+  const value = Number(argument.split("=")[1]);
   if (!Number.isInteger(value) || value < 0) {
     throw new Error(`--${name} must be a non-negative integer`);
   }
@@ -137,8 +197,8 @@ const main = async () => {
 // only run when executed directly (not when imported by tests)
 if (typeof require !== "undefined" && require.main === module) {
   main()
-    .catch((err) => {
-      console.error(err);
+    .catch((error) => {
+      console.error(error);
       process.exitCode = 1;
     })
     .finally(() => mongoose.disconnect());

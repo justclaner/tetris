@@ -105,6 +105,14 @@ describe("GET /api/users", () => {
       .query({ page: 2, perPage: 2 });
     expect(res.body).toHaveLength(1);
   });
+
+  it("treats regex characters in the username filter literally", async () => {
+    await makeUser("alice");
+    const response = await request(app)
+      .get("/api/users")
+      .query({ username: ".*" });
+    expect(response.body).toHaveLength(0);
+  });
 });
 
 describe("PUT /api/users/update", () => {
@@ -143,5 +151,37 @@ describe("DELETE /api/users/delete", () => {
   it("401s without a token", async () => {
     const res = await request(app).delete("/api/users/delete");
     expect(res.status).toBe(401);
+  });
+});
+
+describe("User auth cookie", () => {
+  const findAuthCookie = (response: request.Response): string | undefined => {
+    const setCookieHeaders = response.headers["set-cookie"] as unknown as
+      | string[]
+      | undefined;
+    return setCookieHeaders?.find((header) => header.startsWith("jwt_token="));
+  };
+
+  it("register sets an httpOnly jwt_token cookie", async () => {
+    const response = await request(app).post("/api/users/register").send(creds);
+    expect(findAuthCookie(response)).toMatch(/HttpOnly/i);
+  });
+
+  it("login sets an httpOnly jwt_token cookie", async () => {
+    await request(app).post("/api/users/register").send(creds);
+    const response = await request(app)
+      .post("/api/users/login")
+      .send({ username: "bob", password: "password123" });
+    expect(findAuthCookie(response)).toMatch(/HttpOnly/i);
+  });
+
+  it("the cookie from login authenticates later requests", async () => {
+    const agent = request.agent(app); // keeps cookies between requests
+    await agent.post("/api/users/register").send(creds);
+    await agent
+      .post("/api/users/login")
+      .send({ username: "bob", password: "password123" });
+    const response = await agent.put("/api/users/update").send({});
+    expect(response.status).toBe(200);
   });
 });

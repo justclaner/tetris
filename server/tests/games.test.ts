@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import app from "../src/app";
+import mongoose from "mongoose";
 import { Game } from "../src/models/Game";
 import { makeUser, stats } from "./helpers";
 
@@ -108,6 +109,7 @@ describe("POST /api/games/create", () => {
 
   describe("human vs human", () => {
     const versus = {
+      boardConfig: { width: 8, height: 20 },
       mode: "versus",
       endReason: "topout",
       seed: 9,
@@ -132,6 +134,66 @@ describe("POST /api/games/create", () => {
       expect(res.status).toBe(409);
       expect(await Game.countDocuments()).toBe(1);
     });
+
+    it("accepts the auth cookie instead of a Bearer header", async () => {
+      const { cookie } = await makeUser();
+      const response = await request(app)
+        .post("/api/games/create")
+        .set("Cookie", cookie)
+        .send(sprint);
+      expect(response.status).toBe(201);
+    });
+
+    it("stores pieces and defaults the board to 10x20", async () => {
+      const { auth } = await makeUser();
+      const response = await create(auth, sprint);
+      expect(response.status).toBe(201);
+      expect(response.body.players[0].stats.pieces).toBe(100);
+      expect(response.body.boardConfig).toEqual({ width: 10, height: 20 });
+    });
+
+    it("defaults pieces to 0 when the client omits it", async () => {
+      const { auth } = await makeUser();
+      const response = await create(auth, {
+        ...sprint,
+        stats: { score: 1000, lines: 40, timeMs: 60_000 },
+      });
+      expect(response.status).toBe(201);
+      expect(response.body.players[0].stats.pieces).toBe(0);
+    });
+
+    it("stores a custom boardConfig", async () => {
+      const { auth } = await makeUser();
+      const response = await create(auth, {
+        ...sprint,
+        boardConfig: { width: 8, height: 24 },
+      });
+      expect(response.status).toBe(201);
+      expect(response.body.boardConfig).toEqual({ width: 8, height: 24 });
+    });
+
+    it.each([
+      ["width too small", { width: 3, height: 20 }],
+      ["width too large", { width: 41, height: 20 }],
+      ["non-integer height", { width: 10, height: 20.5 }],
+      ["missing height", { width: 10 }],
+      ["not an object", "10x20"],
+    ])("400s on an invalid boardConfig (%s)", async (_label, boardConfig) => {
+      const { auth } = await makeUser();
+      const response = await create(auth, { ...sprint, boardConfig });
+      expect(response.status).toBe(400);
+    });
+
+    it("400s on an endless game that claims to be completed", async () => {
+      const { auth } = await makeUser();
+      const response = await create(auth, {
+        mode: "endless",
+        endReason: "completed",
+        seed: 7,
+        stats: stats(),
+      });
+      expect(response.status).toBe(400);
+    });
   });
 });
 
@@ -149,6 +211,27 @@ describe("GET /api/games", () => {
     await create(b.auth, { ...sprint, seed: 456 });
     return { a, b };
   };
+
+  it("Fills in defaults for games saved before boardConfig and pieces existed", async () => {
+    const { user } = await makeUser();
+    const inserted = await Game.collection.insertOne({
+      mode: "endless",
+      endReason: "topout",
+      seed: 1,
+      players: [
+        {
+          kind: "user",
+          userId: user._id,
+          stats: { score: 1, lines: 1, timeMs: 1 },
+        },
+      ],
+    });
+    const response = await request(app)
+      .get("/api/games")
+      .query({ id: inserted.insertedId.toString() });
+    expect(response.body[0].boardConfig).toEqual({ width: 10, height: 20 });
+    expect(response.body[0].players[0].stats.pieces).toBe(0);
+  });
 
   it("returns all games, newest first", async () => {
     await seedGames();

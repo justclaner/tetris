@@ -51,3 +51,32 @@ describe("health", () => {
     expect(res.body).toEqual({ ok: true });
   });
 });
+
+describe("requireAuth middleware (cookie)", () => {
+  it("accepts a valid jwt_token cookie", async () => {
+    const { cookie } = await makeUser();
+    const response = await request(app)
+      .put("/api/users/update")
+      .set("Cookie", cookie)
+      .send({});
+    expect(response.status).toBe(200);
+  });
+
+  it("rejects an invalid cookie", async () => {
+    const response = await request(app)
+      .put("/api/users/update")
+      .set("Cookie", "jwt_token=garbage")
+      .send({});
+    expect(response.status).toBe(401);
+  });
+
+  it("prefers a valid Authorization header over a bad cookie", async () => {
+    const { auth } = await makeUser();
+    const response = await request(app)
+      .put("/api/users/update")
+      .set("Authorization", auth)
+      .set("Cookie", "jwt_token=garbage")
+      .send({});
+    expect(response.status).toBe(200);
+  });
+});
