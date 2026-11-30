@@ -45,10 +45,10 @@ const Game = () => {
   const { score, lines, level } = board.stats;
 
   return (
-    <div className="flex min-h-screen items-center justify-center gap-6 bg-neutral-950 p-4 text-white">
+    <div className="page gap-6">
       {/* Hold piece */}
       <aside className="w-24">
-        <h2 className="mb-1 text-sm uppercase text-neutral-400">Hold</h2>
+        <h2 className="section-label mb-1">Hold</h2>
         <PiecePreview type={board.held} />
       </aside>
 
@@ -86,11 +86,8 @@ const Game = () => {
                 </button>
               </>
             )}
-            <Link
-              className="text-sm text-neutral-400 underline hover:text-neutral-200 active:text-neutral-300"
-              to="/"
-            >
-              Back to menu
+            <Link className="link-subtle" to="/">
+              Back to Menu
             </Link>
           </div>
         )}
@@ -99,7 +96,7 @@ const Game = () => {
       {/* Game statistics */}
       <aside className="w-24 space-y-4">
         <div>
-          <h2 className="mb-1 text-sm uppercase text-neutral-400">Next</h2>
+          <h2 className="section-label mb-1">Next</h2>
           {board.queue.map((t, i) => (
             <PiecePreview key={i} type={t} />
           ))}

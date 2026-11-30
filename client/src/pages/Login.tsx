@@ -41,12 +41,12 @@ const Login = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-neutral-950 p-4 text-white">
+    <div className="page">
       <form
         onSubmit={handleLogin}
         className="flex w-full max-w-sm flex-col gap-5"
       >
-        <h1 className="text-center text-5xl font-bold">Tetris</h1>
+        <h1 className="page-title">Tetris</h1>
         <FormInput
           type="text"
           placeholder="Username"
@@ -63,11 +63,7 @@ const Login = () => {
           autoComplete="current-password"
           required
         />
-        <button
-          className="rounded-lg bg-white py-3 text-xl font-semibold text-black hover:bg-neutral-200 active:bg-neutral-300 disabled:opacity-40"
-          type="submit"
-          disabled={isLoggingIn}
-        >
+        <button className="btn-primary" type="submit" disabled={isLoggingIn}>
           {isLoggingIn ? "Logging in..." : "Login"}
         </button>
         {error && <p className="text-sm text-red-500">{error}</p>}

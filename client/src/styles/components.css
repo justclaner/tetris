@@ -1,0 +1,20 @@
+@layer components {
+  .page {
+    @apply flex min-h-screen items-center justify-center bg-neutral-950 p-4 text-white;
+  }
+  .page-title {
+    @apply text-center text-5xl font-bold;
+  }
+  .section-label {
+    @apply text-sm uppercase text-neutral-400;
+  }
+  .btn-primary {
+    @apply rounded-lg bg-white py-3 text-xl font-semibold text-black hover:bg-neutral-200 active:bg-neutral-300 disabled:opacity-40;
+  }
+  .text-input {
+    @apply rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-lg text-white placeholder:text-neutral-500 focus:border-neutral-400 focus:outline-none;
+  }
+  .link-subtle {
+    @apply text-sm text-neutral-400 underline hover:text-neutral-200 active:text-neutral-300;
+  }
+}

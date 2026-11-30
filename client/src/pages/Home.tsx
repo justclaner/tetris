@@ -72,14 +72,14 @@ const Home = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-neutral-950 p-4 text-white">
+    <div className="page gap-6">
       <div className="flex w-full max-w-xl flex-col gap-8">
         {/* Game Title */}
-        <h1 className="text-center text-5xl font-bold">Tetris</h1>
+        <h1 className="page-title">Tetris</h1>
 
         {/* Game Modes */}
         <section className="flex flex-col gap-3">
-          <h2 className="text-sm uppercase text-neutral-400">Game Mode</h2>
+          <h2 className="section-label">Game Mode</h2>
           {MODE_OPTIONS.map((option) => {
             const isSelected = option.mode === selectedMode;
 
@@ -103,7 +103,7 @@ const Home = () => {
         </section>
 
         {/* Board Settings */}
-        <section className="flex flex-col gap-3">
+        <section className="section-label">
           <h2 className="text-sm uppercase text-neutral-400">Board Size</h2>
           <div className="flex items-end gap-4">
             <DimensionInput
@@ -119,7 +119,7 @@ const Home = () => {
             {/* Reset to Defaults */}
             <button
               type="button"
-              className="pb-2 text-sm text-neutral-400 underline hover:text-neutral-200 active:text-neutral-300"
+              className="link-subtle pb-2"
               onClick={handleReset}
             >
               Reset to Defaults
@@ -136,7 +136,7 @@ const Home = () => {
         <button
           disabled={!canPlay}
           onClick={handlePlay}
-          className="rounded-lg bg-white py-3 text-xl font-semibold text-black disabled:opacity-40 hover:bg-neutral-200 active:bg-neutral-300"
+          className="btn-primary"
         >
           Play
         </button>

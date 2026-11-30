@@ -14,7 +14,7 @@ const DimensionInput = ({ label, value, onChange }: DimensionInputProps) => {
       {label}
       <input
         type="number"
-        className={`w-24 rounded border bg-neutral-900 px-2 py-1 text-lg text-white ${isValid ? "border-neutral-700" : "border-red-500"}`}
+        className={`text-input w-24 ${isValid ? "" : "border-red-500"}`}
         inputMode="numeric"
         min={MIN_BOARD_SIZE}
         max={MAX_BOARD_SIZE}
