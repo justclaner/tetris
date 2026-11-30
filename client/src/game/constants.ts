@@ -20,6 +20,9 @@ export const QUEUE_SIZE = 5;
 export const LOCK_DELAY_MS = 500;
 export const MAX_LOCK_RESETS = 15;
 
+export const MIN_BOARD_SIZE = 4;
+export const MAX_BOARD_SIZE = 40;
+
 export type GameMode = "sprint40" | "endless" | "versus";
 export type EndReason = "completed" | "topout" | "quit";
 export const SPRINT_LINES = 40;

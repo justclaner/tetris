@@ -1,13 +1,15 @@
+import { useMemo } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+
 import BoardView from "../components/BoardView";
 import PiecePreview from "../components/PiecePreview";
+
+import { useSubmitGame, type SubmitState } from "../hooks/useSubmitGame";
 import { useTetris } from "../hooks/useTetris";
+
 import { getEndReason } from "../game/engine";
 import type { Board } from "../game/pieces";
-import { useSubmitGame, type SubmitState } from "../hooks/useSubmitGame";
-import {
-  DEFAULT_BOARD_CONFIG,
-  DEFAULT_HANDLING_CONFIG,
-} from "../game/constants";
+import { parseGameSettings } from "../game/settings";
 
 const SUBMIT_MESSAGES: Record<SubmitState["kind"], string> = {
   idle: "",
@@ -25,12 +27,20 @@ const getOverlayTitle = (board: Board): string => {
 };
 
 const Game = () => {
-  // Pass in { width: ..., height: ...}, { dasMs: ..., arrMs: ..., softDropFactor: ... } to customize
-  const { board, restart } = useTetris(
-    DEFAULT_BOARD_CONFIG,
-    DEFAULT_HANDLING_CONFIG,
-    "sprint40",
+  const [searchParams] = useSearchParams();
+
+  // Cache settings between renders
+  const settings = useMemo(
+    () => parseGameSettings(searchParams),
+    [searchParams],
   );
+
+  const { board, restart } = useTetris(
+    settings.board,
+    undefined, // undefined defaults to DEFAULT_HANDLING_CONFIG
+    settings.mode,
+  );
+
   const { state: submitState, retry: retrySubmit } = useSubmitGame(board);
   const { score, lines, level } = board.stats;
 
@@ -48,7 +58,7 @@ const Game = () => {
 
         {board.status !== "playing" && (
           // Modal
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70">
+          <div className="absolute min-w-50 inset-0 flex flex-col items-center justify-center gap-3 bg-black/70">
             <p className="text-2xl font-bold">{getOverlayTitle(board)}</p>
             {board.status === "over" && (
               <>
@@ -76,6 +86,12 @@ const Game = () => {
                 </button>
               </>
             )}
+            <Link
+              className="text-sm text-neutral-400 underline hover:text-neutral-200 active:text-neutral-300"
+              to="/"
+            >
+              Back to menu
+            </Link>
           </div>
         )}
       </div>
