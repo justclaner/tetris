@@ -1,6 +1,7 @@
 import { useState } from "react";
-import type { FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import type { SubmitEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import FormInput from "../components/FormInput";
 import axios from "axios";
 import { handleApiError } from "../utils/helper";
 import { BASE_SERVER_URL } from "../utils/config";
@@ -16,7 +17,7 @@ const Signup = () => {
 
   const [error, setError] = useState("");
 
-  const handleSignUp = async (e: FormEvent<HTMLFormElement>) => {
+  const handleSignUp = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault(); // stop the browser from reloading the page
 
     if (isSigningUp) {
@@ -45,61 +46,65 @@ const Signup = () => {
   };
 
   return (
-    <form
-      onSubmit={handleSignUp}
-      className="flex flex-col flex-wrap gap-5 justify-center p-10 w-fit mx-auto mt-10 border border-black"
-    >
-      <h1 className="text-5xl text-center">Tetris</h1>
-      <input
-        className="px-2 py-1 text-3xl rounded-xl border border-black"
-        type="text"
-        placeholder="Username..."
-        value={username}
-        onChange={(e) => setUsername(e.target.value)}
-        autoComplete="username"
-        minLength={3}
-        maxLength={20}
-        pattern="[a-zA-Z0-9_]+"
-        title="Letters, numbers, and underscores only"
-        required
-      />
-      <input
-        className="px-2 py-1 text-3xl rounded-xl border border-black"
-        type="email"
-        placeholder="Email..."
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        autoComplete="email"
-        required
-      />
-      <input
-        className="px-2 py-1 text-3xl rounded-xl border border-black"
-        type="password"
-        placeholder="Password..."
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        autoComplete="new-password"
-        minLength={8}
-        required
-      />
-      <input
-        className="px-2 py-1 text-3xl rounded-xl border border-black"
-        type="password"
-        placeholder="Confirm password..."
-        value={confirmPassword}
-        onChange={(e) => setConfirmPassword(e.target.value)}
-        autoComplete="new-password"
-        required
-      />
-      <button
-        className="px-2 py-1 text-3xl rounded-xl border border-black w-fit mx-auto disabled:opacity-50"
-        type="submit"
-        disabled={isSigningUp}
+    <div className="flex min-h-screen items-center justify-center bg-neutral-950 p-4 text-white">
+      <form
+        onSubmit={handleSignUp}
+        className="flex w-full max-w-sm flex-col gap-5"
       >
-        {isSigningUp ? "Signing up..." : "Sign Up"}
-      </button>
-      {error && <p className="text-2xl text-red-500">{error}</p>}
-    </form>
+        <h1 className="text-center text-5xl font-bold">Tetris</h1>
+        <FormInput
+          type="text"
+          placeholder="Username"
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+          autoComplete="username"
+          minLength={3}
+          maxLength={20}
+          pattern="[a-zA-Z0-9_]+"
+          title="Letters, numbers, and underscores only"
+          required
+        />
+        <FormInput
+          type="email"
+          placeholder="Email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          autoComplete="email"
+          required
+        />
+        <FormInput
+          type="password"
+          placeholder="Password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="new-password"
+          minLength={8}
+          required
+        />
+        <FormInput
+          type="password"
+          placeholder="Confirm password"
+          value={confirmPassword}
+          onChange={(event) => setConfirmPassword(event.target.value)}
+          autoComplete="new-password"
+          required
+        />
+        <button
+          className="rounded-lg bg-white py-3 text-xl font-semibold text-black hover:bg-neutral-200 active:bg-neutral-300 disabled:opacity-40"
+          type="submit"
+          disabled={isSigningUp}
+        >
+          {isSigningUp ? "Signing up..." : "Sign Up"}
+        </button>
+        {error && <p className="text-sm text-red-500">{error}</p>}
+        <p className="text-center text-sm text-neutral-400">
+          Already have an account?{" "}
+          <Link className="underline hover:text-neutral-200" to="/login">
+            Log in
+          </Link>
+        </p>
+      </form>
+    </div>
   );
 };
 

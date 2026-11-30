@@ -1,6 +1,7 @@
 import { useState } from "react";
-import type { FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import type { SubmitEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import FormInput from "../components/FormInput";
 import axios from "axios";
 import { handleApiError } from "../utils/helper";
 import { BASE_SERVER_URL } from "../utils/config";
@@ -14,7 +15,7 @@ const Login = () => {
 
   const [error, setError] = useState("");
 
-  const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
+  const handleLogin = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault(); // stop the browser from reloading the page
 
     if (isLoggingIn) {
@@ -40,38 +41,44 @@ const Login = () => {
   };
 
   return (
-    <form
-      onSubmit={handleLogin}
-      className="flex flex-col flex-wrap gap-5 justify-center p-10 w-fit mx-auto mt-10 border border-black"
-    >
-      <h1 className="text-5xl text-center">Tetris</h1>
-      <input
-        className="px-2 py-1 text-3xl rounded-xl border border-black"
-        type="text"
-        placeholder="Username..."
-        value={username}
-        onChange={(e) => setUsername(e.target.value)}
-        autoComplete="username"
-        required
-      />
-      <input
-        className="px-2 py-1 text-3xl rounded-xl border border-black"
-        type="password"
-        placeholder="Password..."
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        autoComplete="current-password"
-        required
-      />
-      <button
-        className="px-2 py-1 text-3xl rounded-xl border border-black w-fit mx-auto disabled:opacity-50"
-        type="submit"
-        disabled={isLoggingIn}
+    <div className="flex min-h-screen items-center justify-center bg-neutral-950 p-4 text-white">
+      <form
+        onSubmit={handleLogin}
+        className="flex w-full max-w-sm flex-col gap-5"
       >
-        {isLoggingIn ? "Logging in..." : "Login"}
-      </button>
-      {error && <p className="text-2xl text-red-500">{error}</p>}
-    </form>
+        <h1 className="text-center text-5xl font-bold">Tetris</h1>
+        <FormInput
+          type="text"
+          placeholder="Username"
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+          autoComplete="username"
+          required
+        />
+        <FormInput
+          type="password"
+          placeholder="Password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="current-password"
+          required
+        />
+        <button
+          className="rounded-lg bg-white py-3 text-xl font-semibold text-black hover:bg-neutral-200 active:bg-neutral-300 disabled:opacity-40"
+          type="submit"
+          disabled={isLoggingIn}
+        >
+          {isLoggingIn ? "Logging in..." : "Login"}
+        </button>
+        {error && <p className="text-sm text-red-500">{error}</p>}
+        <p className="text-center text-sm text-neutral-400">
+          No account?{" "}
+          <Link className="underline hover:text-neutral-200" to="/signup">
+            Sign up
+          </Link>
+        </p>
+      </form>
+    </div>
   );
 };
 
