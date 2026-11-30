@@ -1,4 +1,3 @@
-import React from "react";
 import { parseBoardDimension } from "../game/settings";
 import { MIN_BOARD_SIZE, MAX_BOARD_SIZE } from "../game/constants";
 

@@ -1,4 +1,3 @@
-import React from "react";
 import Cell from "./Cell";
 import { getHardMovePreview } from "../game/engine";
 import {
