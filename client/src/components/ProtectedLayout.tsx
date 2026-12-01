@@ -1,5 +1,7 @@
 import { Navigate, Outlet } from "react-router-dom";
+
 import Navbar from "./Navbar";
+
 import { useAuth } from "../context/auth";
 
 const ProtectedLayout = () => {

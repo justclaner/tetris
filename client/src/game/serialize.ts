@@ -1,5 +1,6 @@
-import { createSevenBag, getNextPieceFromBag } from "./bag";
 import type { Board } from "./pieces";
+
+import { createSevenBag, getNextPieceFromBag } from "./bag";
 
 export type SavedBoard = Omit<Board, "bag">;
 

@@ -1,4 +1,5 @@
 import { Router } from "express";
+
 import { requireAuth } from "../middleware/auth";
 import { createGame, deleteGame, getGames } from "../controllers/games";
 

@@ -1,10 +1,12 @@
 import Cell from "./Cell";
+
 import { getHardMovePreview } from "../game/engine";
 import {
   type Board,
-  PieceColor,
   getOccupiedCoordinatesForPiece,
+  PieceColor,
 } from "../game/pieces";
+
 import type { Vector2 } from "../utils/types";
 
 interface Props {

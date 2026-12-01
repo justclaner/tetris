@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+
+import { useAuth } from "../context/auth";
+
+import type { Board } from "../game/pieces";
+
 import { buildGameSubmission, submitGame } from "../api/games";
 import { handleApiError } from "../utils/helper";
-import type { Board } from "../game/pieces";
-import { useAuth } from "../context/auth";
 
 export type SubmitState =
   | { kind: "idle" }

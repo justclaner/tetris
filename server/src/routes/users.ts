@@ -1,4 +1,5 @@
 import { Router } from "express";
+
 import {
   getUsers,
   registerUser,
@@ -8,6 +9,7 @@ import {
   getCurrentUser,
   logoutUser,
 } from "../controllers/users";
+
 import { requireAuth } from "../middleware/auth";
 
 const router = Router();

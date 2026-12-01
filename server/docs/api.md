@@ -2,7 +2,7 @@
 
 Base URL (local): `http://localhost:5050`
 
-Requests and responses are JSON. Endpoints marked need the header `Authorization: Bearer <token>` (token comes from register or login).
+Requests and responses are JSON. Endpoints with an **Auth: required** line need authentication: either the header `Authorization: Bearer <token>` or the httpOnly `jwt_token` cookie set by register/login (browser clients must send requests with credentials). If both are present, the header is used. All other endpoints are public.
 
 Errors are returned as `{ "error": string }`.
 
@@ -46,7 +46,9 @@ Create an account.
 
 - **Body:** `{ username: string, email: string, password: string }`
 - **Output (201):** `{ user: User, token: string }`
-- **Notes:** `username` is 3-20 characters of letters, digits, or `_`. `password` is at least 8 characters.
+- **Notes:**
+  - `username` is 3-20 characters of letters, digits, or `_`. `password` is at least 8 characters.
+  - Also sets an httpOnly `jwt_token` cookie (7 days; `Secure` and `SameSite=None` in production).
 
 ### POST `/api/users/login`
 
@@ -54,12 +56,32 @@ Log in.
 
 - **Body:** `{ username: string, password: string }`
 - **Output:** `{ user: User, token: string }`
-- **Notes:** returns 401 for wrong credentials.
+- **Notes:**
+  - Returns 401 for wrong credentials.
+  - Also sets an httpOnly `jwt_token` cookie (7 days; `Secure` and `SameSite=None` in production).
+
+### GET `/api/users/current`
+
+Get the logged-in user. Clients that can't read the httpOnly cookie use this to find out who is logged in.
+
+- **Auth:** required
+- **Body:** none
+- **Output:** `User`
+- **Notes:** returns 401 if the token is missing, invalid, or expired, or if the user no longer exists (for example, a deleted account whose cookie is still valid).
+
+### POST `/api/users/logout`
+
+Log out by clearing the `jwt_token` cookie.
+
+- **Body:** none
+- **Output:** `{ ok: boolean }`
+- **Notes:** does not require authentication and succeeds even if no cookie is set. Tokens are stateless, so this does not invalidate JWTs already issued: a copied `Bearer` token stays valid until it expires.
 
 ### PUT `/api/users/update`
 
 Update the logged-in user's username and/or email.
 
+- **Auth:** required
 - **Body:** `{ username?: string, email?: string }`
 - **Output:** `User`
 - **Notes:** if the body is empty, the current user is returned unchanged.
@@ -68,6 +90,7 @@ Update the logged-in user's username and/or email.
 
 Delete the logged-in user's account.
 
+- **Auth:** required
 - **Body:** none
 - **Output:** `{ acknowledged: boolean, deletedCount: number }`
 
@@ -75,17 +98,27 @@ Delete the logged-in user's account.
 
 ## Games
 
+### GET `/api/games`
+
+List games, newest first.
+
+- **Query (all optional):** `id: string`, `username: string`, `mode: "sprint40" | "endless" | "versus"`, `seed: string` (integer), `page: string` (default `"1"`), `perPage: string` (default `"50"`)
+- **Output:** `Game[]`
+- **Notes:** `username` is an exact match, and an unknown username returns `[]`. If `id` is given, the other filters are ignored. An invalid `mode` or `seed` returns 400.
+
 ### POST `/api/games/create`
 
 Save a finished game for the logged-in user.
 
+- **Auth:** required
 - **Body:**
   ```ts
   {
     mode: "sprint40" | "endless" | "versus",
     endReason: "completed" | "topout" | "quit",
     seed: number,                 // integer
-    stats: Stats,                 // the submitting player's stats
+    boardConfig?: BoardConfig,    // integers 4-40, defaults to 10x20
+    stats: Stats,                 // the submitting player's stats (pieces defaults to 0)
     won?: boolean,                // versus only
     matchId?: string,             // 8-64 chars, versus vs. humans
     cpuOpponents?: { cpuLevel: number, stats: Stats }[]   // cpuLevel 1-10, versus vs. CPUs
@@ -95,6 +128,7 @@ Save a finished game for the logged-in user.
 - **Notes:**
   - `sprint40` and `endless` must not include `matchId` or `cpuOpponents`.
   - `versus` needs exactly one of `matchId` or a non-empty `cpuOpponents`.
+  - `endless` cannot have `endReason: "completed"`.
   - A `sprint40` game with `endReason: "completed"` needs `stats.lines >= 40`.
   - Your own player entry comes from the token, so don't send a user id.
   - With a `matchId`, the first player's submission creates the game and the opponent's submission with the same `matchId` is added to it. Submitting the same `matchId` twice returns 409.
@@ -103,5 +137,6 @@ Save a finished game for the logged-in user.
 
 Delete a game you played in.
 
+- **Auth:** required
 - **Output:** `{ acknowledged: boolean, deletedCount: number }`
 - **Notes:** 404 if the game doesn't exist or you weren't a player.

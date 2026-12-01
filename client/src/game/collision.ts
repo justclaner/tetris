@@ -1,6 +1,7 @@
 import type { BoardConfig } from "./constants";
+import { getOccupiedCoordinatesForPiece, type Piece } from "./pieces";
+
 import type { Vector2 } from "../utils/types";
-import { type Piece, getOccupiedCoordinatesForPiece } from "./pieces";
 
 const key = ({ x, y }: Vector2): string => `${x},${y}`;
 

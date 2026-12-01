@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+
+import DimensionInput from "../components/DimensionInput";
+
 import {
   DEFAULT_BOARD_CONFIG,
+  type GameMode,
   MAX_BOARD_SIZE,
   MIN_BOARD_SIZE,
-  type GameMode,
 } from "../game/constants";
 import { buildGameSearchParams, parseBoardDimension } from "../game/settings";
-import DimensionInput from "../components/DimensionInput";
 
 interface ModeOption {
   mode: GameMode;

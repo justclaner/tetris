@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import BoardView from "../components/BoardView";
 import PiecePreview from "../components/PiecePreview";
 
-import { useSubmitGame, type SubmitState } from "../hooks/useSubmitGame";
+import { type SubmitState, useSubmitGame } from "../hooks/useSubmitGame";
 import { useTetris } from "../hooks/useTetris";
 
 import { getEndReason } from "../game/engine";

@@ -1,7 +1,9 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import ProtectedLayout from "./components/ProtectedLayout";
+
 import { AuthProvider } from "./context/AuthProvider";
+
 import Game from "./pages/Game";
 import Home from "./pages/Home";
 import Login from "./pages/Login";

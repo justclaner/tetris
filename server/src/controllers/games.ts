@@ -1,21 +1,22 @@
 import { Request, Response } from "express";
-import { Types } from "mongoose";
-import type { QueryFilter } from "mongoose";
+import { type QueryFilter, Types } from "mongoose";
+
 import {
-  Game,
-  IGame,
-  GameMode,
-  Player,
-  Stats,
   BoardConfig,
-  GAME_MODES,
-  END_REASONS,
-  SPRINT_LINES,
   DEFAULT_BOARD_CONFIG,
-  MIN_BOARD_SIZE,
+  END_REASONS,
+  Game,
+  GAME_MODES,
+  GameMode,
+  IGame,
   MAX_BOARD_SIZE,
+  MIN_BOARD_SIZE,
+  Player,
+  SPRINT_LINES,
+  Stats,
 } from "../models/Game";
 import { User } from "../models/User";
+
 import { sendError } from "../utils/errors";
 import { AuthRequest } from "../utils/types";
 

@@ -1,5 +1,6 @@
-import type { ApiErrorResponse, ParsedError } from "./types";
 import axios from "axios";
+
+import type { ApiErrorResponse, ParsedError } from "./types";
 
 export const handleApiError = (error: unknown): ParsedError => {
   if (axios.isAxiosError<ApiErrorResponse>(error)) {

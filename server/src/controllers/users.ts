@@ -1,11 +1,12 @@
-import { Request, Response, CookieOptions } from "express";
+import { CookieOptions, Request, Response } from "express";
+import { type QueryFilter, Types } from "mongoose";
+
 import { IUser, User } from "../models/User";
-import { Error as MongooseError, Types } from "mongoose";
-import type { QueryFilter } from "mongoose";
-import { signToken } from "../utils/jwt";
-import { getHashedString, compareToHash } from "../utils/hash";
-import { AuthRequest } from "../utils/types";
+
 import { sendError } from "../utils/errors";
+import { compareToHash, getHashedString } from "../utils/hash";
+import { signToken } from "../utils/jwt";
+import { AuthRequest } from "../utils/types";
 
 const AUTH_COOKIE_NAME = "jwt_token";
 const AUTH_COOKIE_MAX_AGE_MS = 7 * 24 * 3600 * 1000;

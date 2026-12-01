@@ -1,10 +1,13 @@
-import { useAuth } from "../context/auth";
-import { useState, type SubmitEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import FormInput from "../components/FormInput";
 import axios from "axios";
-import { handleApiError } from "../utils/helper";
+import { type SubmitEvent, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+
+import FormInput from "../components/FormInput";
+
+import { useAuth } from "../context/auth";
+
 import { BASE_SERVER_URL } from "../utils/config";
+import { handleApiError } from "../utils/helper";
 
 const Signup = () => {
   const { refresh } = useAuth();
@@ -37,7 +40,7 @@ const Signup = () => {
         { withCredentials: true },
       );
 
-      // Log in for the user
+      // Registration is already set the cookie, syncthe auth state
       await refresh();
       navigate("/");
     } catch (error: unknown) {

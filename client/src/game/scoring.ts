@@ -1,5 +1,6 @@
-import { isCellBlocked } from "./collision";
 import { PieceType, type Board, type Piece } from "./pieces";
+
+import { isCellBlocked } from "./collision";
 
 const LINE_SCORES = [0, 100, 300, 500, 800];
 const TSPIN_SCORES = [400, 800, 1200, 1600]; // 0-3 lines

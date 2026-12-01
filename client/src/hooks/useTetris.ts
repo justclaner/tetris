@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
 import {
+  type BoardConfig,
   DEFAULT_BOARD_CONFIG,
   DEFAULT_HANDLING_CONFIG,
-  type BoardConfig,
   type GameMode,
   type HandlingConfig,
 } from "../game/constants";
-
 import {
   createBoard,
   hardDrop,
@@ -19,7 +18,6 @@ import {
   togglePause,
   tryStep,
 } from "../game/engine";
-
 import type { Board } from "../game/pieces";
 
 type Direction = -1 | 1; // -1 == left, 1 == right
@@ -57,11 +55,11 @@ export const useTetris = (
   const handlingRef = useRef<HandlingConfig>(handling);
   handlingRef.current = handling;
 
-  // restart is recreated every time `config` is updated
+  // `restart` is recreated every time `config` or `mode` is updated
   const restart = useCallback(() => {
     boardRef.current = createBoard({ config, mode });
     render();
-  }, [config]);
+  }, [config, mode]);
 
   // Game loop (DAS/ARR run here so they're frame-timed)
   useEffect(() => {

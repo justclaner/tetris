@@ -5,9 +5,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
+
+import { AuthContext, type AuthContextValue, type AuthState } from "./auth";
+
 import { fetchCurrentUser, logoutUser } from "../api/auth";
 import { handleApiError } from "../utils/helper";
-import { AuthContext, type AuthContextValue, type AuthState } from "./auth";
 
 const GUEST_LOCAL_STORAGE_KEY = "tetris_guest";
 

@@ -1,29 +1,27 @@
 import { createSevenBag, getNextPieceFromBag } from "./bag";
 import { wouldOccupy } from "./collision";
-
 import {
   type BoardConfig,
   DEFAULT_BOARD_CONFIG,
-  QUEUE_SIZE,
+  DEFAULT_HANDLING_CONFIG,
+  type EndReason,
+  type GameMode,
   LOCK_DELAY_MS,
   MAX_LOCK_RESETS,
-  DEFAULT_HANDLING_CONFIG,
-  type GameMode,
-  type EndReason,
+  QUEUE_SIZE,
   SPRINT_LINES,
 } from "./constants";
-
 import {
   type Board,
-  type Piece,
-  type PieceType,
-  PieceColor,
-  getOccupiedCoordinatesForPiece,
   DEFAULT_PIECES,
+  getOccupiedCoordinatesForPiece,
+  type Piece,
+  PieceColor,
+  type PieceType,
 } from "./pieces";
-
-import { isTSpin, applyScore } from "./scoring";
+import { applyScore, isTSpin } from "./scoring";
 import { getRotatedPiece } from "./srs";
+
 import type { Vector2 } from "../utils/types";
 
 /*-----------*

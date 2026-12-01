@@ -1,6 +1,7 @@
-import type { BoardConfig } from "./constants";
 import { wouldOccupy } from "./collision";
-import { PieceType, type Piece } from "./pieces";
+import type { BoardConfig } from "./constants";
+import { type Piece, PieceType } from "./pieces";
+
 import type { Vector2 } from "../utils/types";
 
 const USE_AKIRA: boolean = false;

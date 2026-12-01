@@ -1,4 +1,5 @@
 import axios from "axios";
+
 import { BASE_SERVER_URL } from "../utils/config";
 
 export interface AuthUser {

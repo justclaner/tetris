@@ -1,8 +1,9 @@
 import Cell from "./Cell";
+
 import {
+  getOccupiedCoordinatesForPiece,
   PieceColor,
   type PieceType,
-  getOccupiedCoordinatesForPiece,
 } from "../game/pieces";
 
 const PiecePreview = ({ type }: { type: PieceType | null }) => {
