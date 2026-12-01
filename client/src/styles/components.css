@@ -1,6 +1,6 @@
 @layer components {
   .page {
-    @apply flex min-h-screen items-center justify-center bg-neutral-950 p-4 text-white;
+    @apply flex flex-1 items-center justify-center bg-neutral-950 p-4 text-white;
   }
   .page-title {
     @apply text-center text-5xl font-bold;

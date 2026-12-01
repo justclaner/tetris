@@ -1,2 +1,6 @@
 @import "tailwindcss";
 @import "./styles/components.css";
+
+#root {
+  @apply flex min-h-screen flex-col;
+}

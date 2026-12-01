@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { SubmitEvent } from "react";
+import { useAuth } from "../context/auth";
+import { useState, type SubmitEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import FormInput from "../components/FormInput";
 import axios from "axios";
@@ -7,6 +7,7 @@ import { handleApiError } from "../utils/helper";
 import { BASE_SERVER_URL } from "../utils/config";
 
 const Signup = () => {
+  const { refresh } = useAuth();
   const navigate = useNavigate();
 
   const [username, setUsername] = useState("");
@@ -35,7 +36,10 @@ const Signup = () => {
         { username, email, password },
         { withCredentials: true },
       );
-      navigate("/login");
+
+      // Log in for the user
+      await refresh();
+      navigate("/");
     } catch (error: unknown) {
       const parsedError = handleApiError(error);
       console.error(parsedError.status, parsedError.message);

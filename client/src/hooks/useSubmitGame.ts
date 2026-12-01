@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { buildGameSubmission, submitGame } from "../api/games";
 import { handleApiError } from "../utils/helper";
 import type { Board } from "../game/pieces";
+import { useAuth } from "../context/auth";
 
 export type SubmitState =
   | { kind: "idle" }
@@ -16,6 +17,8 @@ interface SubmitResult {
 }
 
 export const useSubmitGame = (board: Board) => {
+  const { state: authState } = useAuth();
+  const isGuest = authState.status === "guest";
   const [result, setResult] = useState<SubmitResult | null>(null);
   const submittedBoardRef = useRef<Board | null>(null);
 
@@ -23,6 +26,11 @@ export const useSubmitGame = (board: Board) => {
     result !== null && result.board === board ? result.state : { kind: "idle" };
 
   const submit = useCallback(async () => {
+    if (isGuest) {
+      setResult({ board, state: { kind: "skipped" } });
+      return;
+    }
+
     setResult({ board, state: { kind: "saving" } });
     try {
       await submitGame(buildGameSubmission(board));
@@ -38,7 +46,7 @@ export const useSubmitGame = (board: Board) => {
         state: { kind: "error", message: parsedError.message },
       });
     }
-  }, [board]);
+  }, [board, isGuest]);
 
   useEffect(() => {
     if (board.status !== "over" || submittedBoardRef.current === board) {

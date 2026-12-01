@@ -1,4 +1,4 @@
-import { Request, Response } from "express";
+import { Request, Response, CookieOptions } from "express";
 import { IUser, User } from "../models/User";
 import { Error as MongooseError, Types } from "mongoose";
 import type { QueryFilter } from "mongoose";
@@ -7,7 +7,27 @@ import { getHashedString, compareToHash } from "../utils/hash";
 import { AuthRequest } from "../utils/types";
 import { sendError } from "../utils/errors";
 
+const AUTH_COOKIE_NAME = "jwt_token";
 const AUTH_COOKIE_MAX_AGE_MS = 7 * 24 * 3600 * 1000;
+
+const getAuthCookieOptions = (): CookieOptions => {
+  const isProduction = process.env.NODE_ENV === "production";
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
+  };
+};
+
+const setAuthCookie = (res: Response, token: string): void => {
+  res.cookie("jwt_token", token, {
+    ...getAuthCookieOptions(),
+    maxAge: AUTH_COOKIE_MAX_AGE_MS,
+  });
+};
+
+const escapeRegex = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 interface GetUsersRequestQueryParams {
   id?: Types.ObjectId;
@@ -16,19 +36,6 @@ interface GetUsersRequestQueryParams {
   page?: string;
   perPage?: string;
 }
-
-const setAuthCookie = (res: Response, token: string): void => {
-  const isProduction = process.env.NODE_ENV === "production";
-  res.cookie("jwt_token", token, {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? "none" : "lax",
-    maxAge: AUTH_COOKIE_MAX_AGE_MS,
-  });
-};
-
-const escapeRegex = (text: string): string =>
-  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const getUsers = async (
   req: Request<{}, any, any, GetUsersRequestQueryParams>,
@@ -185,4 +192,26 @@ export const deleteUser = async (req: AuthRequest, res: Response) => {
   } catch (error: unknown) {
     return sendError(res, error);
   }
+};
+
+// Authentication
+
+// Requires jwt authentication.
+// The client uses this instead of `document.cookie` because of `httpOnly` on the cookie
+export const getCurrentUser = async (req: AuthRequest, res: Response) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) {
+      // e.g. the account was deleted but the cookie is still valid
+      return res.status(401).json({ error: "User not found" });
+    }
+    return res.json(user);
+  } catch (error: unknown) {
+    return sendError(res, error);
+  }
+};
+
+export const logoutUser = (_req: Request, res: Response) => {
+  res.clearCookie(AUTH_COOKIE_NAME, getAuthCookieOptions());
+  return res.status(200).json({ ok: true });
 };
