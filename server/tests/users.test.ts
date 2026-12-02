@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import request from "supertest";
 import app from "../src/app";
 import { User } from "../src/models/User";
-import { makeUser } from "./helpers";
+import { findAuthCookie, makeUser } from "./helpers";
 
 const creds = {
   username: "bob",
@@ -155,13 +155,6 @@ describe("DELETE /api/users/delete", () => {
 });
 
 describe("User auth cookie", () => {
-  const findAuthCookie = (response: request.Response): string | undefined => {
-    const setCookieHeaders = response.headers["set-cookie"] as unknown as
-      | string[]
-      | undefined;
-    return setCookieHeaders?.find((header) => header.startsWith("jwt_token="));
-  };
-
   it("register sets an httpOnly jwt_token cookie", async () => {
     const response = await request(app).post("/api/users/register").send(creds);
     expect(findAuthCookie(response)).toMatch(/HttpOnly/i);
@@ -182,6 +175,79 @@ describe("User auth cookie", () => {
       .post("/api/users/login")
       .send({ username: "bob", password: "password123" });
     const response = await agent.put("/api/users/update").send({});
+    expect(response.status).toBe(200);
+  });
+});
+
+describe("GET /api/users/current", () => {
+  it("401s without a token", async () => {
+    const response = await request(app).get("/api/users/current");
+    expect(response.status).toBe(401);
+  });
+
+  it("returns the user for a Bearer token, without the password", async () => {
+    const { auth, user } = await makeUser("alice");
+    const response = await request(app)
+      .get("/api/users/current")
+      .set("Authorization", auth);
+    expect(response.status).toBe(200);
+    expect(response.body._id).toBe(user.id);
+    expect(response.body.username).toBe("alice");
+    expect(response.body.password).toBeUndefined();
+  });
+
+  it("returns the user for the auth cookie", async () => {
+    const { cookie, user } = await makeUser("alice");
+    const response = await request(app)
+      .get("/api/users/current")
+      .set("Cookie", cookie);
+    expect(response.status).toBe(200);
+    expect(response.body._id).toBe(user.id);
+  });
+
+  it("401s when the token is valid but the user was deleted", async () => {
+    const { auth, user } = await makeUser("alice");
+    await User.findByIdAndDelete(user.id);
+    const response = await request(app)
+      .get("/api/users/current")
+      .set("Authorization", auth);
+    expect(response.status).toBe(401);
+  });
+});
+
+describe("POST /api/users/logout", () => {
+  it("succeeds without any cookie", async () => {
+    const response = await request(app).post("/api/users/logout");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ ok: true });
+  });
+
+  it("expires the jwt_token cookie", async () => {
+    const { cookie } = await makeUser();
+    const response = await request(app)
+      .post("/api/users/logout")
+      .set("Cookie", cookie);
+    const clearedCookie = findAuthCookie(response);
+    expect(clearedCookie).toBeDefined();
+    expect(clearedCookie).toMatch(/jwt_token=;/);
+    expect(clearedCookie).toMatch(/Expires=Thu, 01 Jan 1970/i);
+  });
+
+  it("makes /current return 401 for the same agent afterwards", async () => {
+    const agent = request.agent(app);
+    await agent.post("/api/users/register").send(creds);
+    expect((await agent.get("/api/users/current")).status).toBe(200);
+
+    await agent.post("/api/users/logout");
+    expect((await agent.get("/api/users/current")).status).toBe(401);
+  });
+
+  it("does not invalidate a token that was already issued", async () => {
+    const { auth } = await makeUser();
+    await request(app).post("/api/users/logout").set("Authorization", auth);
+    const response = await request(app)
+      .get("/api/users/current")
+      .set("Authorization", auth);
     expect(response.status).toBe(200);
   });
 });

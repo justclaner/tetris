@@ -1,8 +1,11 @@
 import { beforeAll, afterAll, afterEach, vi } from "vitest";
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
+
 import "../src/models/User";
 import "../src/models/Game";
+
+import { clearDatabase } from "../src/clear";
 
 process.env.JWT_TOKEN_SECRET = "test-secret";
 
@@ -21,9 +24,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  for (const c of Object.values(mongoose.connection.collections)) {
-    await c.deleteMany({});
-  }
+  await clearDatabase();
 });
 
 afterAll(async () => {

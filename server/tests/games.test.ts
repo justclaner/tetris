@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import app from "../src/app";
-import mongoose from "mongoose";
 import { Game } from "../src/models/Game";
 import { makeUser, stats } from "./helpers";
 
@@ -304,6 +303,21 @@ describe("DELETE /api/games/:gameId", () => {
     const created = await create(auth, sprint);
     const res = await request(app).delete(`/api/games/${created.body._id}`);
     expect(res.status).toBe(401);
+  });
+
+  it("stores nothing for a guest (no credentials)", async () => {
+    const response = await request(app).post("/api/games/create").send(sprint);
+    expect(response.status).toBe(401);
+    expect(await Game.countDocuments()).toBe(0);
+  });
+
+  it("401s on an invalid auth cookie and stores nothing", async () => {
+    const response = await request(app)
+      .post("/api/games/create")
+      .set("Cookie", "jwt_token=garbage")
+      .send(sprint);
+    expect(response.status).toBe(401);
+    expect(await Game.countDocuments()).toBe(0);
   });
 
   it("deletes a game", async () => {
