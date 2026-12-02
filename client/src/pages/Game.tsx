@@ -10,6 +10,7 @@ import { useTetris } from "../hooks/useTetris";
 import { getEndReason } from "../game/engine";
 import type { Board } from "../game/pieces";
 import { parseGameSettings } from "../game/settings";
+import { formatDuration } from "../utils/format";
 
 const SUBMIT_MESSAGES: Record<SubmitState["kind"], string> = {
   idle: "",
@@ -42,7 +43,7 @@ const Game = () => {
   );
 
   const { state: submitState, retry: retrySubmit } = useSubmitGame(board);
-  const { score, lines, level } = board.stats;
+  const { score, lines, level, timeMs } = board.stats;
 
   return (
     <div className="page gap-6">
@@ -102,6 +103,8 @@ const Game = () => {
           ))}
         </div>
         <dl className="text-sm tabular-nums">
+          <dt className="text-neutral-400">Time</dt>
+          <dd>{formatDuration(timeMs)}</dd>
           <dt className="text-neutral-400">Score</dt>
           <dd>{score}</dd>
           <dt className="text-neutral-400">Lines</dt>
