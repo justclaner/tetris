@@ -4,6 +4,9 @@ import type { BoardConfig, EndReason, GameMode } from "../game/constants";
 import { getEndReason } from "../game/engine";
 import type { Board } from "../game/pieces";
 
+/* ------------------ *
+  Submitting a game
+* ------------------- */
 export interface GameSubmission {
   mode: GameMode;
   endReason: EndReason;
@@ -40,4 +43,62 @@ export const submitGame = async (
     { withCredentials: true },
   );
   return response.data;
+};
+
+/* ------------------- *
+  Seeing game history
+* -------------------- */
+export interface SavedGameStats {
+  score: number;
+  lines: number;
+  timeMs: number;
+  pieces: number;
+}
+
+export interface SavedGamePlayer {
+  kind: "user" | "cpu";
+  userId?: string;
+  cpuLevel?: number;
+  won?: boolean;
+  stats: SavedGameStats;
+}
+
+export interface GameRecord {
+  _id: string;
+  mode: GameMode;
+  endReason: EndReason;
+  players: SavedGamePlayer[];
+  seed: number;
+  boardConfig: BoardConfig;
+  createdAt: string;
+}
+
+export const GAMES_PER_PAGE = 20;
+
+export interface FetchGamesOptions {
+  username: string;
+  page: number;
+  mode?: GameMode;
+}
+
+export interface GamePage {
+  games: GameRecord[];
+  total: number; // all games matching the filters, not just this page
+}
+
+export const fetchGames = async ({
+  username,
+  page,
+  mode,
+}: FetchGamesOptions): Promise<GamePage> => {
+  const response = await axios.get<GameRecord[]>(`${BASE_SERVER_URL}/games`, {
+    params: { username, page, perPage: GAMES_PER_PAGE, mode },
+  });
+
+  const total = Number(response.headers["x-total-count"]);
+  return {
+    games: response.data,
+    // Defaults to this page's size if the header is missing
+    total: Number.isFinite(total) ? total : response.data.length,
+  };
 };

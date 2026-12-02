@@ -13,7 +13,7 @@ import { parseGameSettings } from "../game/settings";
 
 const SUBMIT_MESSAGES: Record<SubmitState["kind"], string> = {
   idle: "",
-  saving: "Saving game…",
+  saving: "Saving game...",
   saved: "Game saved",
   skipped: "Log in to save your games",
   error: "Couldn't save game",

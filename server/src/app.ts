@@ -8,7 +8,13 @@ import userRoutes from "./routes/users";
 import gameRoutes from "./routes/games";
 
 const app = express();
-app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL,
+    credentials: true,
+    exposedHeaders: ["X-Total-Count"], // set in routes that return a list of objects
+  }),
+);
 app.use(express.json());
 app.use(cookieParser());
 

@@ -93,6 +93,7 @@ export const getGames = async (
       if (username) {
         const user = await User.findOne({ username }).select("_id");
         if (!user) {
+          res.set("X-Total-Count", "0");
           return res.status(200).json([]);
         }
         filter["players.userId"] = user._id;
@@ -121,12 +122,16 @@ export const getGames = async (
     const limit = Math.max(1, parseInt(perPage, 10));
     const offset = (pageNumber - 1) * limit;
 
-    const games = await Game.find(filter)
-      .sort({ createdAt: -1 })
-      .skip(offset)
-      .limit(limit)
-      .exec();
+    const [games, total] = await Promise.all([
+      Game.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(offset)
+        .limit(limit)
+        .exec(),
+      Game.countDocuments(filter),
+    ]);
 
+    res.set("X-Total-Count", String(total));
     return res.status(200).json(games);
   } catch (error: unknown) {
     return sendError(res, error);

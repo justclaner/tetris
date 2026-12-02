@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import DimensionInput from "../components/DimensionInput";
 
@@ -106,7 +106,9 @@ const Home = () => {
 
         {/* Board Settings */}
         <section className="section-label">
-          <h2 className="text-sm uppercase text-neutral-400">Board Size</h2>
+          <h2 className="text-lg font-bold uppercase text-neutral-400">
+            Board Size
+          </h2>
           <div className="flex items-end gap-4">
             <DimensionInput
               label="Width"
@@ -142,6 +144,10 @@ const Home = () => {
         >
           Play
         </button>
+
+        <Link className="link-subtle text-center" to="/history">
+          View Game History
+        </Link>
       </div>
     </div>
   );

@@ -8,7 +8,7 @@ const ProtectedLayout = () => {
   const { state } = useAuth();
 
   if (state.status === "loading") {
-    return <div className="page text-neutral-400">Loading…</div>;
+    return <div className="page text-neutral-400">Loading...</div>;
   }
   if (state.status === "anonymous") {
     return <Navigate to="/login" replace />;

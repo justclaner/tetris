@@ -103,7 +103,7 @@ Delete the logged-in user's account.
 List games, newest first.
 
 - **Query (all optional):** `id: string`, `username: string`, `mode: "sprint40" | "endless" | "versus"`, `seed: string` (integer), `page: string` (default `"1"`), `perPage: string` (default `"50"`)
-- **Output:** `Game[]`
+- **Output:** `Game[]`, plus an `X-Total-Count` response header with the number of games matching the filters (ignoring pagination).
 - **Notes:** `username` is an exact match, and an unknown username returns `[]`. If `id` is given, the other filters are ignored. An invalid `mode` or `seed` returns 400.
 
 ### POST `/api/games/create`
