@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { FiSettings } from "react-icons/fi";
 
 import { useAuth } from "../context/auth";
 
@@ -27,6 +28,14 @@ const Navbar = () => {
             Log out
           </button>
         )}
+        <Link
+          to="/settings"
+          aria-label="Settings"
+          title="Settings"
+          className="text-neutral-400 hover:text-neutral-200 active:text-neutral-300"
+        >
+          <FiSettings className="size-6" />
+        </Link>
       </div>
     </nav>
   );

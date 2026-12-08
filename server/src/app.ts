@@ -6,6 +6,7 @@ import { connectDB } from "./config/db";
 
 import userRoutes from "./routes/users";
 import gameRoutes from "./routes/games";
+import settingsRoutes from "./routes/settings";
 
 const app = express();
 app.use(
@@ -31,5 +32,6 @@ app.get("/api/health", (_req, res) => res.json({ ok: true }));
 
 app.use("/api/users", userRoutes);
 app.use("/api/games", gameRoutes);
+app.use("/api/settings", settingsRoutes);
 
 export default app;

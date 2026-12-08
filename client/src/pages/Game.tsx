@@ -5,6 +5,7 @@ import BoardView from "../components/BoardView";
 import PiecePreview from "../components/PiecePreview";
 
 import { type SubmitState, useSubmitGame } from "../hooks/useSubmitGame";
+import { useSettings } from "../context/settings";
 import { useTetris } from "../hooks/useTetris";
 
 import { getEndReason } from "../game/engine";
@@ -36,10 +37,13 @@ const Game = () => {
     [searchParams],
   );
 
+  const { controls } = useSettings();
+
   const { board, restart } = useTetris(
     settings.board,
     undefined, // undefined defaults to DEFAULT_HANDLING_CONFIG
     settings.mode,
+    controls,
   );
 
   const { state: submitState, retry: retrySubmit } = useSubmitGame(board);

@@ -7,6 +7,13 @@ import {
   type GameMode,
   type HandlingConfig,
 } from "../game/constants";
+
+import {
+  type Controls,
+  DEFAULT_CONTROLS,
+  getActionForCode,
+} from "../game/controls";
+
 import {
   createBoard,
   hardDrop,
@@ -18,9 +25,13 @@ import {
   togglePause,
   tryStep,
 } from "../game/engine";
+
 import type { Board } from "../game/pieces";
 
 type Direction = -1 | 1; // -1 == left, 1 == right
+
+// Modes where pressing the restart key abandons the run (nothing is saved)
+const RESTARTABLE_MODES: readonly GameMode[] = ["sprint40", "endless"];
 
 interface HorizontalInput {
   leftHeld: boolean;
@@ -42,6 +53,7 @@ export const useTetris = (
   config: BoardConfig = DEFAULT_BOARD_CONFIG,
   handling: HandlingConfig = DEFAULT_HANDLING_CONFIG,
   mode: GameMode = "endless",
+  controls: Controls = DEFAULT_CONTROLS,
 ) => {
   // Initialize some variables
   const boardRef = useRef<Board | null>(null);
@@ -55,11 +67,24 @@ export const useTetris = (
   const handlingRef = useRef<HandlingConfig>(handling);
   handlingRef.current = handling;
 
+  const controlsRef = useRef<Controls>(controls);
+  controlsRef.current = controls;
+
   // `restart` is recreated every time `config` or `mode` is updated
   const restart = useCallback(() => {
     boardRef.current = createBoard({ config, mode });
     render();
   }, [config, mode]);
+
+  // Restart key: only in modes where abandoning a run is allowed.
+  // The abandoned board never reaches "over", so useSubmitGame never saves it.
+  const quickRestart = useCallback(() => {
+    if (RESTARTABLE_MODES.includes(mode)) {
+      restart();
+    }
+  }, [mode, restart]);
+  const quickRestartRef = useRef(quickRestart);
+  quickRestartRef.current = quickRestart;
 
   // Game loop (DAS/ARR run here so they're frame-timed)
   useEffect(() => {
@@ -143,61 +168,72 @@ export const useTetris = (
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
+      // Leave browser shortcuts alone (e.g. Ctrl+R must still reload the page)
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+
+      const action = getActionForCode(controlsRef.current, event.code);
+      if (action === null) {
+        return;
+      }
+
       const board = boardRef.current!;
-      switch (event.code) {
-        case "ArrowLeft":
+      switch (action) {
+        case "moveLeft":
           if (!event.repeat) {
             pressDirection(-1);
           }
           break;
-        case "ArrowRight":
+        case "moveRight":
           if (!event.repeat) {
             pressDirection(1);
           }
           break;
-        case "ArrowDown":
+        case "softDrop":
           setSoftDrop(board, true);
           break;
-        case "ArrowUp":
-        case "KeyX":
+        case "rotateCW":
           if (!event.repeat) {
             rotate(board, false);
           }
           break;
-        case "KeyZ":
+        case "rotateCCW":
           if (!event.repeat) {
             rotate(board, true);
           }
           break;
-        case "Space":
+        case "hardDrop":
           if (!event.repeat) {
             hardDrop(board);
           }
           break;
-        case "KeyC":
-        case "ShiftLeft":
+        case "hold":
           if (!event.repeat) {
             hold(board);
           }
           break;
-        case "KeyP":
-        case "Escape":
+        case "pause":
           if (!event.repeat) {
             togglePause(board);
           }
           break;
-        default:
-          return;
+        case "restart":
+          if (!event.repeat) {
+            quickRestartRef.current();
+          }
+          break;
       }
       event.preventDefault();
     };
 
     const onKeyUp = (event: KeyboardEvent) => {
-      if (event.code === "ArrowLeft") {
+      const action = getActionForCode(controlsRef.current, event.code);
+      if (action === "moveLeft") {
         releaseDirection(-1);
-      } else if (event.code === "ArrowRight") {
+      } else if (action === "moveRight") {
         releaseDirection(1);
-      } else if (event.code === "ArrowDown") {
+      } else if (action === "softDrop") {
         setSoftDrop(boardRef.current!, false);
       }
     };

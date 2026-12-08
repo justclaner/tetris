@@ -140,3 +140,37 @@ Delete a game you played in.
 - **Auth:** required
 - **Output:** `{ acknowledged: boolean, deletedCount: number }`
 - **Notes:** 404 if the game doesn't exist or you weren't a player.
+
+---
+
+## Settings
+
+Per-user settings, stored as one document per user. Both endpoints require auth.
+
+```ts
+ControlAction =
+  "moveLeft" |
+  "moveRight" |
+  "softDrop" |
+  "rotateCW" |
+  "rotateCCW" |
+  "hardDrop" |
+  "hold" |
+  "pause" |
+  "restart";
+Controls = Record<ControlAction, string[]>; // KeyboardEvent.code values
+Settings = { controls: Controls };
+```
+
+### GET `/api/settings`
+
+- **Auth:** required
+- **Output:** `Settings`
+- **Notes:** returns the default settings if the user has never saved any. Missing actions are filled in with defaults.
+
+### PUT `/api/settings`
+
+- **Auth:** required
+- **Body:** `{ controls?: Controls }` (at least one field)
+- **Output:** `Settings`
+- **Notes:** `controls` must include every action with 1-2 alphanumeric key codes, and no key may appear twice (400 otherwise).
